@@ -1,49 +1,58 @@
 /* ==========================================================================
-   AURA Multiverse Visual Engine — 10 Orthogonal Design Dimensions
+   AURA Multiverse Visual Engine — 10 Orthogonal Design Dimensions (16 Mode Sets)
    ========================================================================== */
 
 :root {
-  /* Default Canonical Tokens (Translucent Cockpit) */
-  --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
-  --glass-bg: rgba(30, 41, 59, 0.72);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-hover: rgba(255, 255, 255, 0.16);
-  --drawer-bg: rgba(15, 23, 42, 0.98);
-  --accent-primary: #6366f1;
-  --accent-secondary: #ec4899;
-  --accent-gradient: linear-gradient(135deg, #6366f1, #ec4899);
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
+  color-scheme: dark;
+  --surface-0: #0c0d10;
+  --surface-1: #121419;
+  --surface-2: #171a21;
+  --surface-3: #20242e;
+  --sidebar-bg: #121419;
+  --titlebar-bg: #121419;
+  --input-bg: #0f1116;
+  --bg-gradient: #0c0d10;
+  --bg-primary: #0c0d10;
+  --glass-bg: #121419;
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-hover: #1f232c;
+  --drawer-bg: #12141a;
+  --accent-primary: #4f46e5;
+  --accent-secondary: #818cf8;
+  --accent-gradient: var(--accent-primary);
+  --text-primary: #f3f4f6;
+  --text-secondary: #b4bcc8;
+  --text-muted: #9ca3af;
+  --text-on-accent: #ffffff;
 
   --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
   --font-accent: 'Space Grotesk', sans-serif;
 
-  --shape-radius: 14px;
-  --shape-radius-sm: 8px;
-  --shape-radius-lg: 20px;
+  --shape-radius: 10px;
+  --shape-radius-sm: 7px;
+  --shape-radius-lg: 14px;
 
   --border-width: 1px;
   --border-style: solid;
-  --border-color: rgba(255, 255, 255, 0.12);
+  --border-color: #6b7280;
 
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
-  --shadow-active: 0 4px 16px rgba(0, 0, 0, 0.25);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.32), 0 6px 20px rgba(0, 0, 0, 0.18);
+  --shadow-active: 0 2px 6px rgba(0, 0, 0, 0.28);
 
-  --surface-blur: 16px;
-  --space-density: 16px;
-  --panel-padding: 24px;
-  --space-gap: 16px;
+  --surface-blur: 12px;
+  --space-density: 14px;
+  --panel-padding: 20px;
+  --space-gap: 14px;
 
-  --motion-duration: 250ms;
+  --motion-duration: 180ms;
   --motion-timing: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --btn-transform-hover: translateY(-2px);
-  --btn-shadow-hover: 0 10px 25px rgba(0, 0, 0, 0.2);
-  --btn-transform-active: translateY(0);
+  --btn-transform-hover: none;
+  --btn-shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.25);
+  --btn-transform-active: translateY(0.5px);
 
-  /* Markdown Semantic Design Tokens (Baseline) */
   --md-h1-color: var(--accent-primary);
   --md-h2-color: var(--accent-secondary);
   --md-h3-color: var(--text-primary);
@@ -54,12 +63,12 @@
   --md-link-hover: var(--accent-secondary);
   --md-code-inline-bg: rgba(255, 255, 255, 0.08);
   --md-code-inline-color: var(--accent-secondary);
-  --md-code-block-bg: rgba(0, 0, 0, 0.4);
+  --md-code-block-bg: rgba(0, 0, 0, 0.35);
   --md-code-border: var(--glass-border);
   --md-quote-bg: rgba(255, 255, 255, 0.03);
   --md-quote-border: var(--accent-primary);
   --md-quote-text: var(--text-secondary);
-  --md-table-header-bg: rgba(255, 255, 255, 0.06);
+  --md-table-header-bg: rgba(255, 255, 255, 0.05);
   --md-table-border: var(--glass-border);
   --md-callout-note-border: #3b82f6;
   --md-callout-note-bg: rgba(59, 130, 246, 0.1);
@@ -77,466 +86,750 @@
   --md-wikilink-bg: rgba(99, 102, 241, 0.12);
 }
 
-/* 1. Translucent Cockpit (Canonical Glassmorphism) */
+[data-mode='light'] {
+  color-scheme: light;
+}
+
+[data-mode='dark'] {
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   1. Translucent Cockpit (glass / ocean aliases)
+   ========================================================================== */
 [data-theme='translucent-cockpit'],
 [data-theme='glass'],
 [data-theme='ocean'] {
-  --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
-  --glass-bg: rgba(30, 41, 59, 0.72);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-hover: rgba(255, 255, 255, 0.18);
-  --accent-primary: #6366f1;
-  --accent-secondary: #ec4899;
-  --accent-gradient: linear-gradient(135deg, #6366f1, #ec4899);
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-
   --font-display: 'Space Grotesk', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
   --font-accent: 'Space Grotesk', sans-serif;
-
-  --shape-radius: 14px;
-  --shape-radius-sm: 8px;
-  --shape-radius-lg: 20px;
-
+  --shape-radius: 10px;
+  --shape-radius-sm: 7px;
+  --shape-radius-lg: 14px;
   --border-width: 1px;
   --border-style: solid;
-  --border-color: rgba(255, 255, 255, 0.12);
-
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
-  --shadow-active: 0 4px 16px rgba(0, 0, 0, 0.25);
-  --surface-blur: 16px;
-  --panel-padding: 24px;
-  --space-gap: 16px;
-
-  --motion-duration: 250ms;
+  --surface-blur: 12px;
+  --panel-padding: 20px;
+  --space-gap: 14px;
+  --motion-duration: 180ms;
   --motion-timing: cubic-bezier(0.16, 1, 0.3, 1);
-  --btn-transform-hover: translateY(-2px);
-  --btn-shadow-hover: 0 10px 25px rgba(0, 0, 0, 0.2);
-  --btn-transform-active: translateY(0);
-
-  --md-h1-color: #818cf8;
-  --md-h2-color: #f472b6;
-  --md-h3-color: #f8fafc;
-  --md-h4-color: #94a3b8;
-  --md-math-color: #c084fc;
-  --md-wikilink-color: #60a5fa;
-  --md-wikilink-bg: rgba(96, 165, 250, 0.12);
+  --btn-transform-hover: none;
+  --btn-shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.25);
+  --btn-transform-active: translateY(0.5px);
+  --md-h1-color: #a5b4fc;
+  --md-h2-color: #93c5fd;
+  --md-math-color: #7dd3fc;
+  --md-wikilink-color: #818cf8;
 }
 
-[data-theme='ocean'] {
-  --bg-gradient: linear-gradient(135deg, #0f172a 0%, #082f49 100%);
-  --glass-bg: rgba(15, 23, 42, 0.75);
-  --glass-border: rgba(56, 189, 248, 0.2);
-  --glass-hover: rgba(56, 189, 248, 0.15);
-  --drawer-bg: rgba(8, 25, 45, 0.98);
-  --accent-primary: #0ea5e9;
-  --accent-secondary: #14b8a6;
-  --accent-gradient: linear-gradient(135deg, #0ea5e9, #14b8a6);
-  --text-primary: #f0f9ff;
-  --text-secondary: #7dd3fc;
-
-  --md-h1-color: #38bdf8;
-  --md-h2-color: #2dd4bf;
-  --md-math-color: #38bdf8;
-  --md-wikilink-color: #38bdf8;
-  --md-wikilink-bg: rgba(56, 189, 248, 0.12);
+[data-theme='translucent-cockpit'][data-mode='dark'],
+[data-theme='glass'][data-mode='dark'],
+[data-theme='ocean'][data-mode='dark'] {
+  color-scheme: dark;
+  --surface-0: #0c0d10;
+  --surface-1: #121419;
+  --surface-2: #171a21;
+  --surface-3: #20242e;
+  --sidebar-bg: #121419;
+  --titlebar-bg: #121419;
+  --input-bg: #0f1116;
+  --bg-gradient: #0c0d10;
+  --bg-primary: #0c0d10;
+  --glass-bg: #121419;
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-hover: #1f232c;
+  --drawer-bg: #12141a;
+  --border-color: #6b7280;
+  --text-primary: #f3f4f6;
+  --text-secondary: #b4bcc8;
+  --text-muted: #9ca3af;
+  --text-on-accent: #ffffff;
+  --accent-primary: #4f46e5;
+  --accent-secondary: #818cf8;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.32), 0 6px 20px rgba(0, 0, 0, 0.18);
+  --md-h1-color: #a5b4fc;
+  --md-h2-color: #93c5fd;
+  --md-code-block-bg: #0c0d10;
 }
 
-/* 2. Terminal / Cyber-CLI 1984 */
+[data-theme='translucent-cockpit'][data-mode='light'],
+[data-theme='glass'][data-mode='light'],
+[data-theme='ocean'][data-mode='light'] {
+  color-scheme: light;
+  --surface-0: #f3f5f8;
+  --surface-1: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #e2e8f0;
+  --sidebar-bg: #f8fafc;
+  --titlebar-bg: #ffffff;
+  --input-bg: #ffffff;
+  --bg-gradient: #f3f5f8;
+  --bg-primary: #f3f5f8;
+  --glass-bg: #ffffff;
+  --glass-border: rgba(15, 23, 42, 0.12);
+  --glass-hover: #e2e8f0;
+  --drawer-bg: #ffffff;
+  --border-color: #7b8794;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-on-accent: #ffffff;
+  --accent-primary: #4f46e5;
+  --accent-secondary: #6366f1;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 6px 16px rgba(15, 23, 42, 0.05);
+  --md-h1-color: #4338ca;
+  --md-h2-color: #1d4ed8;
+  --md-code-inline-bg: rgba(79, 70, 229, 0.08);
+  --md-code-inline-color: #4338ca;
+  --md-code-block-bg: #f1f5f9;
+  --md-quote-bg: rgba(79, 70, 229, 0.04);
+  --md-table-header-bg: #f1f5f9;
+}
+
+/* ==========================================================================
+   2. Terminal / Cyber-CLI 1984
+   ========================================================================== */
 [data-theme='cyber-cli'] {
-  --bg-gradient: linear-gradient(180deg, #050a06 0%, #031008 100%);
-  --glass-bg: rgba(8, 18, 12, 0.94);
-  --glass-border: #22c55e;
-  --glass-hover: rgba(34, 197, 94, 0.18);
-  --drawer-bg: rgba(5, 10, 6, 0.98);
-  --accent-primary: #22c55e;
-  --accent-secondary: #16a34a;
-  --accent-gradient: linear-gradient(135deg, #22c55e, #16a34a);
-  --text-primary: #86efac;
-  --text-secondary: #4ade80;
-
   --font-display: 'VT323', 'Fira Code', monospace;
   --font-body: 'Fira Code', 'Courier New', monospace;
   --font-mono: 'Fira Code', monospace;
   --font-accent: 'VT323', monospace;
-
   --shape-radius: 0px;
   --shape-radius-sm: 0px;
   --shape-radius-lg: 0px;
-
   --border-width: 1px;
   --border-style: solid;
-  --border-color: #22c55e;
-
-  --glass-shadow: 0 0 14px rgba(34, 197, 94, 0.25);
-  --shadow-active: 0 0 4px rgba(34, 197, 94, 0.4);
   --surface-blur: 0px;
   --panel-padding: 16px;
   --space-gap: 12px;
-
   --motion-duration: 0ms;
   --motion-timing: step-end;
   --btn-transform-hover: none;
-  --btn-shadow-hover: 0 0 10px rgba(34, 197, 94, 0.4);
   --btn-transform-active: none;
-
-  --md-h1-color: #4ade80;
-  --md-h2-color: #22c55e;
-  --md-h3-color: #16a34a;
-  --md-h4-color: #15803d;
-  --md-code-inline-bg: rgba(34, 197, 94, 0.15);
-  --md-code-inline-color: #86efac;
-  --md-code-block-bg: #020d04;
-  --md-code-border: #22c55e;
-  --md-quote-bg: rgba(34, 197, 94, 0.05);
-  --md-quote-border: #22c55e;
+  --md-h1-color: #86efac;
+  --md-h2-color: #4ade80;
   --md-math-color: #4ade80;
   --md-wikilink-color: #86efac;
-  --md-wikilink-bg: rgba(34, 197, 94, 0.12);
 }
 
-/* 3. Neo-Brutalist Studio */
+[data-theme='cyber-cli'][data-mode='dark'] {
+  color-scheme: dark;
+  --surface-0: #040b06;
+  --surface-1: #07130b;
+  --surface-2: #0b1d12;
+  --surface-3: #102919;
+  --sidebar-bg: #07130b;
+  --titlebar-bg: #061009;
+  --input-bg: #050e08;
+  --bg-gradient: linear-gradient(180deg, #040b06 0%, #07130b 100%);
+  --bg-primary: #040b06;
+  --glass-bg: #07130b;
+  --glass-border: #22c55e;
+  --glass-hover: #102919;
+  --drawer-bg: #07130b;
+  --border-color: #22c55e;
+  --text-primary: #86efac;
+  --text-secondary: #4ade80;
+  --text-muted: #34d399;
+  --text-on-accent: #031006;
+  --accent-primary: #22c55e;
+  --accent-secondary: #16a34a;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 0 0 14px rgba(34, 197, 94, 0.22);
+  --btn-shadow-hover: 0 0 10px rgba(34, 197, 94, 0.4);
+  --md-h1-color: #86efac;
+  --md-h2-color: #4ade80;
+  --md-code-block-bg: #040b06;
+}
+
+[data-theme='cyber-cli'][data-mode='light'] {
+  color-scheme: light;
+  --surface-0: #e9f9ef;
+  --surface-1: #f5fff8;
+  --surface-2: #dcfce7;
+  --surface-3: #bbf7d0;
+  --sidebar-bg: #ecfdf5;
+  --titlebar-bg: #f5fff8;
+  --input-bg: #ffffff;
+  --bg-gradient: #e9f9ef;
+  --bg-primary: #e9f9ef;
+  --glass-bg: #f5fff8;
+  --glass-border: #15803d;
+  --glass-hover: #bbf7d0;
+  --drawer-bg: #f5fff8;
+  --border-color: #15803d;
+  --text-primary: #052e16;
+  --text-secondary: #14532d;
+  --text-muted: #166534;
+  --text-on-accent: #ffffff;
+  --accent-primary: #15803d;
+  --accent-secondary: #166534;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 0 1px 4px rgba(21, 128, 61, 0.14);
+  --btn-shadow-hover: 0 2px 6px rgba(21, 128, 61, 0.25);
+  --md-h1-color: #15803d;
+  --md-h2-color: #166534;
+  --md-code-inline-bg: rgba(21, 128, 61, 0.1);
+  --md-code-inline-color: #14532d;
+  --md-code-block-bg: #dcfce7;
+  --md-table-header-bg: #dcfce7;
+}
+
+/* ==========================================================================
+   3. Neo-Brutalist Studio (sunset alias)
+   ========================================================================== */
 [data-theme='neo-brutalist'],
 [data-theme='sunset'] {
-  --bg-gradient: linear-gradient(135deg, #fef08a 0%, #fed7aa 100%);
-  --glass-bg: #ffffff;
-  --glass-border: #0f172a;
-  --glass-hover: #fffbeb;
-  --drawer-bg: #fffbeb;
-  --accent-primary: #f97316;
-  --accent-secondary: #eab308;
-  --accent-gradient: linear-gradient(135deg, #f97316, #eab308);
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-
   --font-display: 'Archivo Black', 'Space Grotesk', sans-serif;
   --font-body: 'Space Grotesk', system-ui, sans-serif;
   --font-mono: 'Space Mono', monospace;
   --font-accent: 'Archivo Black', sans-serif;
-
   --shape-radius: 4px;
   --shape-radius-sm: 2px;
   --shape-radius-lg: 6px;
-
   --border-width: 3px;
   --border-style: solid;
-  --border-color: #0f172a;
-
-  --glass-shadow: 4px 4px 0px #0f172a;
-  --shadow-active: 0px 0px 0px #0f172a;
   --surface-blur: 0px;
-  --panel-padding: 22px;
-  --space-gap: 20px;
-
+  --panel-padding: 20px;
+  --space-gap: 18px;
   --motion-duration: 100ms;
   --motion-timing: cubic-bezier(0, 0, 0.2, 1);
   --btn-transform-hover: translate(-2px, -2px);
-  --btn-shadow-hover: 6px 6px 0px #0f172a;
   --btn-transform-active: translate(2px, 2px);
-
   --md-h1-color: #0f172a;
-  --md-h2-color: #ea580c;
-  --md-h3-color: #c2410c;
-  --md-h4-color: #475569;
-  --md-bold-color: #0f172a;
+  --md-h2-color: #c2410c;
+  --md-math-color: #0f172a;
+  --md-wikilink-color: #ea580c;
+}
+
+[data-theme='neo-brutalist'][data-mode='light'],
+[data-theme='sunset'][data-mode='light'] {
+  color-scheme: light;
+  --surface-0: #fef08a;
+  --surface-1: #ffffff;
+  --surface-2: #fef9c3;
+  --surface-3: #fde047;
+  --sidebar-bg: #fffbeb;
+  --titlebar-bg: #fde047;
+  --input-bg: #ffffff;
+  --bg-gradient: linear-gradient(135deg, #fef08a 0%, #fed7aa 100%);
+  --bg-primary: #fef08a;
+  --glass-bg: #ffffff;
+  --glass-border: #0f172a;
+  --glass-hover: #fef08a;
+  --drawer-bg: #fffbeb;
+  --border-color: #0f172a;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --text-on-accent: #0f172a;
+  --accent-primary: #f97316;
+  --accent-secondary: #ea580c;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 4px 4px 0px #0f172a;
+  --btn-shadow-hover: 6px 6px 0px #0f172a;
+  --md-h1-color: #0f172a;
+  --md-h2-color: #c2410c;
   --md-code-inline-bg: #fef08a;
   --md-code-inline-color: #0f172a;
   --md-code-block-bg: #fef9c3;
-  --md-code-border: #0f172a;
   --md-quote-bg: #ffffff;
-  --md-quote-border: #0f172a;
-  --md-quote-text: #1e293b;
   --md-table-header-bg: #fde047;
-  --md-table-border: #0f172a;
-  --md-math-color: #0f172a;
-  --md-wikilink-color: #ea580c;
-  --md-wikilink-bg: rgba(234, 88, 12, 0.15);
 }
 
-/* 4. Atelier / Editorial Broadsheet */
-[data-theme='editorial-broadsheet'] {
-  --bg-gradient: linear-gradient(135deg, #f5f0e6 0%, #ece5d8 100%);
-  --glass-bg: #fbf8f2;
-  --glass-border: #d7cfc1;
-  --glass-hover: #f5f0e6;
-  --drawer-bg: #fbf8f2;
-  --accent-primary: #9a3412;
-  --accent-secondary: #b45309;
-  --accent-gradient: linear-gradient(135deg, #9a3412, #b45309);
-  --text-primary: #292524;
-  --text-secondary: #57534e;
+[data-theme='neo-brutalist'][data-mode='dark'],
+[data-theme='sunset'][data-mode='dark'] {
+  color-scheme: dark;
+  --surface-0: #121215;
+  --surface-1: #1a1a1f;
+  --surface-2: #232329;
+  --surface-3: #2e2e36;
+  --sidebar-bg: #16161b;
+  --titlebar-bg: #1a1a1f;
+  --input-bg: #121215;
+  --bg-gradient: #121215;
+  --bg-primary: #121215;
+  --glass-bg: #1a1a1f;
+  --glass-border: #facc15;
+  --glass-hover: #2e2e36;
+  --drawer-bg: #1a1a1f;
+  --border-color: #facc15;
+  --text-primary: #fefce8;
+  --text-secondary: #fde047;
+  --text-muted: #d4d4d8;
+  --text-on-accent: #0f172a;
+  --accent-primary: #f97316;
+  --accent-secondary: #facc15;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 4px 4px 0px #facc15;
+  --btn-shadow-hover: 6px 6px 0px #facc15;
+  --md-h1-color: #fde047;
+  --md-h2-color: #fb923c;
+  --md-code-inline-bg: rgba(250, 204, 21, 0.16);
+  --md-code-inline-color: #fde047;
+  --md-code-block-bg: #121215;
+  --md-quote-bg: #1a1a1f;
+  --md-table-header-bg: #232329;
+}
 
+/* ==========================================================================
+   4. Editorial Broadsheet
+   ========================================================================== */
+[data-theme='editorial-broadsheet'] {
   --font-display: 'Fraunces', 'Merriweather', Georgia, serif;
   --font-body: 'Merriweather', Georgia, serif;
   --font-mono: 'JetBrains Mono', monospace;
   --font-accent: 'Fraunces', Georgia, serif;
-
   --shape-radius: 2px;
   --shape-radius-sm: 2px;
   --shape-radius-lg: 4px;
-
   --border-width: 1px;
   --border-style: solid;
-  --border-color: #d7cfc1;
-
-  --glass-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  --shadow-active: none;
   --surface-blur: 0px;
-  --panel-padding: 28px;
-  --space-gap: 24px;
-
-  --motion-duration: 400ms;
+  --panel-padding: 24px;
+  --space-gap: 20px;
+  --motion-duration: 300ms;
   --motion-timing: ease-in-out;
   --btn-transform-hover: translateY(-1px);
-  --btn-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.08);
   --btn-transform-active: translateY(0);
-
   --md-h1-color: #9a3412;
   --md-h2-color: #b45309;
-  --md-h3-color: #78350f;
-  --md-h4-color: #57534e;
-  --md-bold-color: #1c1917;
-  --md-code-inline-bg: rgba(154, 52, 18, 0.08);
-  --md-code-inline-color: #9a3412;
-  --md-code-block-bg: rgba(41, 37, 36, 0.06);
-  --md-code-border: rgba(154, 52, 18, 0.2);
-  --md-quote-bg: rgba(154, 52, 18, 0.04);
-  --md-quote-border: #9a3412;
-  --md-quote-text: #44403c;
   --md-math-color: #9a3412;
   --md-wikilink-color: #1d4ed8;
-  --md-wikilink-bg: rgba(29, 78, 216, 0.08);
 }
 
-/* 5. Technical Blueprint / CAD Draftsman */
-[data-theme='technical-blueprint'] {
-  --bg-gradient: linear-gradient(135deg, #0b1e36 0%, #081729 100%);
-  --glass-bg: rgba(11, 30, 54, 0.92);
-  --glass-border: #0284c7;
-  --glass-hover: rgba(2, 132, 199, 0.15);
-  --drawer-bg: rgba(11, 30, 54, 0.98);
-  --accent-primary: #38bdf8;
-  --accent-secondary: #0284c7;
-  --accent-gradient: linear-gradient(135deg, #38bdf8, #0284c7);
-  --text-primary: #f0f9ff;
-  --text-secondary: #7dd3fc;
+[data-theme='editorial-broadsheet'][data-mode='light'] {
+  color-scheme: light;
+  --surface-0: #f3ede0;
+  --surface-1: #fbf8f2;
+  --surface-2: #eee6d6;
+  --surface-3: #e3d9c5;
+  --sidebar-bg: #f6f1e6;
+  --titlebar-bg: #fbf8f2;
+  --input-bg: #ffffff;
+  --bg-gradient: linear-gradient(135deg, #f3ede0 0%, #ebe2cf 100%);
+  --bg-primary: #f3ede0;
+  --glass-bg: #fbf8f2;
+  --glass-border: #78716c;
+  --glass-hover: #e8dfce;
+  --drawer-bg: #fbf8f2;
+  --border-color: #78716c;
+  --text-primary: #1c1917;
+  --text-secondary: #44403c;
+  --text-muted: #57534e;
+  --text-on-accent: #ffffff;
+  --accent-primary: #9a3412;
+  --accent-secondary: #b45309;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  --btn-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --md-h1-color: #9a3412;
+  --md-h2-color: #b45309;
+  --md-code-inline-bg: rgba(154, 52, 18, 0.08);
+  --md-code-inline-color: #9a3412;
+  --md-code-block-bg: #eee6d6;
+  --md-table-header-bg: #eee6d6;
+}
 
+[data-theme='editorial-broadsheet'][data-mode='dark'] {
+  color-scheme: dark;
+  --surface-0: #151210;
+  --surface-1: #1e1a17;
+  --surface-2: #27211d;
+  --surface-3: #322b25;
+  --sidebar-bg: #1a1613;
+  --titlebar-bg: #1e1a17;
+  --input-bg: #151210;
+  --bg-gradient: #151210;
+  --bg-primary: #151210;
+  --glass-bg: #1e1a17;
+  --glass-border: #8f8070;
+  --glass-hover: #322b25;
+  --drawer-bg: #1e1a17;
+  --border-color: #8f8070;
+  --text-primary: #f5efe6;
+  --text-secondary: #d6cbbd;
+  --text-muted: #b8aa99;
+  --text-on-accent: #1c1108;
+  --accent-primary: #fb923c;
+  --accent-secondary: #fdba74;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  --btn-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.55);
+  --md-h1-color: #fdba74;
+  --md-h2-color: #fb923c;
+  --md-code-block-bg: #151210;
+}
+
+/* ==========================================================================
+   5. Technical Blueprint / CAD Draftsman
+   ========================================================================== */
+[data-theme='technical-blueprint'] {
   --font-display: 'Space Mono', monospace;
   --font-body: 'Roboto', monospace, sans-serif;
   --font-mono: 'Space Mono', monospace;
   --font-accent: 'Space Mono', monospace;
-
   --shape-radius: 2px;
   --shape-radius-sm: 0px;
   --shape-radius-lg: 4px;
-
   --border-width: 1px;
   --border-style: dashed;
-  --border-color: #0284c7;
-
-  --glass-shadow: 0 0 10px rgba(2, 132, 199, 0.18);
-  --shadow-active: 0 0 2px rgba(2, 132, 199, 0.3);
   --surface-blur: 0px;
   --panel-padding: 18px;
   --space-gap: 16px;
-
   --motion-duration: 160ms;
   --motion-timing: linear;
   --btn-transform-hover: scale(1.01);
-  --btn-shadow-hover: 0 0 12px rgba(56, 189, 248, 0.4);
   --btn-transform-active: scale(1);
-
   --md-h1-color: #38bdf8;
   --md-h2-color: #60a5fa;
-  --md-h3-color: #93c5fd;
-  --md-h4-color: #64748b;
-  --md-code-inline-bg: rgba(56, 189, 248, 0.12);
-  --md-code-inline-color: #38bdf8;
-  --md-code-block-bg: rgba(15, 23, 42, 0.85);
-  --md-code-border: #0284c7;
-  --md-quote-bg: rgba(2, 132, 199, 0.06);
-  --md-quote-border: #0284c7;
-  --md-table-border: #0284c7;
   --md-math-color: #38bdf8;
   --md-wikilink-color: #38bdf8;
-  --md-wikilink-bg: rgba(56, 189, 248, 0.12);
 }
 
-/* 6. 8-Bit Arcade / Microcomputer */
-[data-theme='8bit-arcade'] {
-  --bg-gradient: linear-gradient(135deg, #8ba364 0%, #6f824e 100%);
-  --glass-bg: #9bbc0f;
-  --glass-border: #18181b;
-  --glass-hover: #8fac0e;
-  --drawer-bg: #8fac0e;
-  --accent-primary: #0f380f;
-  --accent-secondary: #306230;
-  --accent-gradient: linear-gradient(135deg, #0f380f, #306230);
-  --text-primary: #0f380f;
-  --text-secondary: #306230;
+[data-theme='technical-blueprint'][data-mode='dark'] {
+  color-scheme: dark;
+  --surface-0: #071526;
+  --surface-1: #0b1e36;
+  --surface-2: #102847;
+  --surface-3: #16355c;
+  --sidebar-bg: #09192e;
+  --titlebar-bg: #0b1e36;
+  --input-bg: #071526;
+  --bg-gradient: linear-gradient(135deg, #071526 0%, #0b1e36 100%);
+  --bg-primary: #071526;
+  --glass-bg: #0b1e36;
+  --glass-border: #0ea5e9;
+  --glass-hover: #16355c;
+  --drawer-bg: #0b1e36;
+  --border-color: #0ea5e9;
+  --text-primary: #f0f9ff;
+  --text-secondary: #bae6fd;
+  --text-muted: #7dd3fc;
+  --text-on-accent: #041526;
+  --accent-primary: #38bdf8;
+  --accent-secondary: #0284c7;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 0 0 10px rgba(2, 132, 199, 0.2);
+  --btn-shadow-hover: 0 0 12px rgba(56, 189, 248, 0.4);
+  --md-h1-color: #38bdf8;
+  --md-h2-color: #60a5fa;
+  --md-code-block-bg: #071526;
+}
 
+[data-theme='technical-blueprint'][data-mode='light'] {
+  color-scheme: light;
+  --surface-0: #eff6ff;
+  --surface-1: #ffffff;
+  --surface-2: #e0f2fe;
+  --surface-3: #bae6fd;
+  --sidebar-bg: #f0f9ff;
+  --titlebar-bg: #ffffff;
+  --input-bg: #ffffff;
+  --bg-gradient: #eff6ff;
+  --bg-primary: #eff6ff;
+  --glass-bg: #ffffff;
+  --glass-border: #0284c7;
+  --glass-hover: #e0f2fe;
+  --drawer-bg: #ffffff;
+  --border-color: #0284c7;
+  --text-primary: #0c2440;
+  --text-secondary: #1e3a8a;
+  --text-muted: #335c85;
+  --text-on-accent: #ffffff;
+  --accent-primary: #0369a1;
+  --accent-secondary: #0284c7;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 0 1px 6px rgba(2, 132, 199, 0.12);
+  --btn-shadow-hover: 0 2px 8px rgba(3, 105, 161, 0.25);
+  --md-h1-color: #0369a1;
+  --md-h2-color: #0284c7;
+  --md-code-inline-bg: #e0f2fe;
+  --md-code-inline-color: #0369a1;
+  --md-code-block-bg: #f0f9ff;
+  --md-table-header-bg: #e0f2fe;
+}
+
+/* ==========================================================================
+   6. 8-Bit Arcade / Microcomputer
+   ========================================================================== */
+[data-theme='8bit-arcade'] {
   --font-display: 'Press Start 2P', monospace;
   --font-body: 'Fira Code', monospace;
   --font-mono: 'Press Start 2P', monospace;
   --font-accent: 'Press Start 2P', monospace;
-
   --shape-radius: 0px;
   --shape-radius-sm: 0px;
   --shape-radius-lg: 0px;
-
   --border-width: 2px;
   --border-style: solid;
-  --border-color: #18181b;
-
-  --glass-shadow: 3px 3px 0px #18181b;
-  --shadow-active: 0px 0px 0px #18181b;
   --surface-blur: 0px;
   --panel-padding: 18px;
   --space-gap: 16px;
-
   --motion-duration: 60ms;
   --motion-timing: steps(2, jump-none);
   --btn-transform-hover: translate(-2px, -2px);
-  --btn-shadow-hover: 4px 4px 0px #18181b;
   --btn-transform-active: translate(2px, 2px);
-
-  --md-h1-color: #facc15;
-  --md-h2-color: #84cc16;
-  --md-h3-color: #fb923c;
-  --md-h4-color: #a3e635;
-  --md-code-inline-bg: rgba(250, 204, 21, 0.15);
-  --md-code-inline-color: #facc15;
-  --md-code-block-bg: #09090b;
-  --md-code-border: #84cc16;
-  --md-quote-bg: rgba(132, 204, 22, 0.08);
-  --md-quote-border: #84cc16;
-  --md-math-color: #facc15;
-  --md-wikilink-color: #fde047;
-  --md-wikilink-bg: rgba(253, 224, 71, 0.15);
+  --md-h1-color: #0a290a;
+  --md-h2-color: #103b10;
+  --md-math-color: #0a290a;
+  --md-wikilink-color: #103b10;
 }
 
-/* 7. Obsidian Monolith (Neo-Noir OLED) */
+[data-theme='8bit-arcade'][data-mode='light'] {
+  color-scheme: light;
+  --surface-0: #8bac0f;
+  --surface-1: #9bbc0f;
+  --surface-2: #a8ca1c;
+  --surface-3: #85a60d;
+  --sidebar-bg: #91b30d;
+  --titlebar-bg: #9bbc0f;
+  --input-bg: #b3d42a;
+  --bg-gradient: linear-gradient(135deg, #8bac0f 0%, #7d9c0c 100%);
+  --bg-primary: #8bac0f;
+  --glass-bg: #9bbc0f;
+  --glass-border: #0a290a;
+  --glass-hover: #a8ca1c;
+  --drawer-bg: #9bbc0f;
+  --border-color: #0a290a;
+  --text-primary: #0a290a;
+  --text-secondary: #103b10;
+  --text-muted: #164616;
+  --text-on-accent: #9bbc0f;
+  --accent-primary: #0f380f;
+  --accent-secondary: #306230;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 3px 3px 0px #0a290a;
+  --btn-shadow-hover: 4px 4px 0px #0a290a;
+  --md-h1-color: #0a290a;
+  --md-h2-color: #103b10;
+  --md-code-inline-bg: #85a60d;
+  --md-code-inline-color: #0a290a;
+  --md-code-block-bg: #a8ca1c;
+  --md-table-header-bg: #85a60d;
+}
+
+[data-theme='8bit-arcade'][data-mode='dark'] {
+  color-scheme: dark;
+  --surface-0: #082008;
+  --surface-1: #0f380f;
+  --surface-2: #134013;
+  --surface-3: #184b18;
+  --sidebar-bg: #0c2f0c;
+  --titlebar-bg: #0f380f;
+  --input-bg: #092209;
+  --bg-gradient: #082008;
+  --bg-primary: #082008;
+  --glass-bg: #0f380f;
+  --glass-border: #9bbc0f;
+  --glass-hover: #184b18;
+  --drawer-bg: #0f380f;
+  --border-color: #9bbc0f;
+  --text-primary: #b2d426;
+  --text-secondary: #9bbc0f;
+  --text-muted: #84cc16;
+  --text-on-accent: #0f380f;
+  --accent-primary: #9bbc0f;
+  --accent-secondary: #84cc16;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 3px 3px 0px #9bbc0f;
+  --btn-shadow-hover: 4px 4px 0px #9bbc0f;
+  --md-h1-color: #b2d426;
+  --md-h2-color: #9bbc0f;
+  --md-code-inline-bg: #134013;
+  --md-code-inline-color: #b2d426;
+  --md-code-block-bg: #082008;
+  --md-table-header-bg: #134013;
+}
+
+/* ==========================================================================
+   7. Obsidian Monolith (midnight / minimalist aliases)
+   ========================================================================== */
 [data-theme='obsidian-monolith'],
 [data-theme='midnight'],
 [data-theme='minimalist'] {
-  --bg-gradient: linear-gradient(180deg, #050505 0%, #0a0a0a 100%);
-  --glass-bg: #09090b;
-  --glass-border: #262626;
-  --glass-hover: #18181b;
-  --drawer-bg: rgba(9, 9, 11, 0.98);
-  --accent-primary: #a855f7;
-  --accent-secondary: #c084fc;
-  --accent-gradient: linear-gradient(135deg, #a855f7, #c084fc);
-  --text-primary: #f4f4f5;
-  --text-secondary: #71717a;
-
   --font-display: 'Space Grotesk', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
   --font-accent: 'Inter', sans-serif;
-
   --shape-radius: 12px;
   --shape-radius-sm: 8px;
   --shape-radius-lg: 16px;
-
   --border-width: 1px;
   --border-style: solid;
-  --border-color: #262626;
-
-  --glass-shadow: 0 4px 24px rgba(0, 0, 0, 0.9);
-  --shadow-active: 0 2px 10px rgba(0, 0, 0, 0.95);
   --surface-blur: 4px;
-  --panel-padding: 22px;
+  --panel-padding: 20px;
   --space-gap: 16px;
-
   --motion-duration: 150ms;
   --motion-timing: ease-out;
   --btn-transform-hover: translateY(-1px);
-  --btn-shadow-hover: 0 0 16px rgba(168, 85, 247, 0.25);
   --btn-transform-active: translateY(0);
-
-  --md-h1-color: #f43f5e;
+  --md-h1-color: #c084fc;
   --md-h2-color: #fbbf24;
-  --md-h3-color: #c084fc;
-  --md-h4-color: #94a3b8;
-  --md-code-inline-bg: rgba(192, 132, 252, 0.12);
-  --md-code-inline-color: #c084fc;
-  --md-code-block-bg: #0d0d11;
-  --md-code-border: #27272a;
-  --md-quote-bg: rgba(139, 92, 246, 0.08);
-  --md-quote-border: #8b5cf6;
-  --md-quote-text: #d4d4d8;
   --md-math-color: #38bdf8;
   --md-wikilink-color: #c084fc;
-  --md-wikilink-bg: rgba(192, 132, 252, 0.14);
 }
 
-/* 8. Zen Botanical / Wabi-Sabi */
+[data-theme='obsidian-monolith'][data-mode='dark'],
+[data-theme='midnight'][data-mode='dark'],
+[data-theme='minimalist'][data-mode='dark'] {
+  color-scheme: dark;
+  --surface-0: #050507;
+  --surface-1: #0b0b0f;
+  --surface-2: #121218;
+  --surface-3: #1c1c24;
+  --sidebar-bg: #09090d;
+  --titlebar-bg: #0b0b0f;
+  --input-bg: #07070a;
+  --bg-gradient: linear-gradient(180deg, #050507 0%, #0b0b0f 100%);
+  --bg-primary: #050507;
+  --glass-bg: #0b0b0f;
+  --glass-border: #6b6b76;
+  --glass-hover: #1c1c24;
+  --drawer-bg: #0b0b0f;
+  --border-color: #6b6b76;
+  --text-primary: #f4f4f5;
+  --text-secondary: #b4b4bd;
+  --text-muted: #9898a3;
+  --text-on-accent: #ffffff;
+  --accent-primary: #9333ea;
+  --accent-secondary: #c084fc;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 0 4px 24px rgba(0, 0, 0, 0.9);
+  --btn-shadow-hover: 0 0 16px rgba(147, 51, 234, 0.3);
+  --md-h1-color: #c084fc;
+  --md-h2-color: #fbbf24;
+  --md-code-block-bg: #050507;
+}
+
+[data-theme='obsidian-monolith'][data-mode='light'],
+[data-theme='midnight'][data-mode='light'],
+[data-theme='minimalist'][data-mode='light'] {
+  color-scheme: light;
+  --surface-0: #f4f4f5;
+  --surface-1: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #e4e4e7;
+  --sidebar-bg: #fafafa;
+  --titlebar-bg: #ffffff;
+  --input-bg: #ffffff;
+  --bg-gradient: #f4f4f5;
+  --bg-primary: #f4f4f5;
+  --glass-bg: #ffffff;
+  --glass-border: #71717a;
+  --glass-hover: #e4e4e7;
+  --drawer-bg: #ffffff;
+  --border-color: #71717a;
+  --text-primary: #09090b;
+  --text-secondary: #52525b;
+  --text-muted: #63636e;
+  --text-on-accent: #ffffff;
+  --accent-primary: #7e22ce;
+  --accent-secondary: #9333ea;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --btn-shadow-hover: 0 4px 12px rgba(126, 34, 206, 0.2);
+  --md-h1-color: #7e22ce;
+  --md-h2-color: #6b21a8;
+  --md-code-inline-bg: rgba(126, 34, 206, 0.08);
+  --md-code-inline-color: #7e22ce;
+  --md-code-block-bg: #f4f4f5;
+  --md-table-header-bg: #f4f4f5;
+}
+
+/* ==========================================================================
+   8. Zen Botanical / Wabi-Sabi (forest alias)
+   ========================================================================== */
 [data-theme='zen-botanical'],
 [data-theme='forest'] {
-  --bg-gradient: linear-gradient(135deg, #2d372e 0%, #1e261f 100%);
-  --glass-bg: rgba(45, 55, 46, 0.85);
-  --glass-border: rgba(132, 169, 140, 0.35);
-  --glass-hover: rgba(132, 169, 140, 0.2);
-  --drawer-bg: rgba(28, 38, 29, 0.98);
-  --accent-primary: #52b788;
-  --accent-secondary: #74c69d;
-  --accent-gradient: linear-gradient(135deg, #52b788, #74c69d);
-  --text-primary: #edf2f4;
-  --text-secondary: #a3b18a;
-
   --font-display: 'Fraunces', 'Merriweather', Georgia, serif;
   --font-body: 'Plus Jakarta Sans', 'Inter', sans-serif;
   --font-mono: 'Space Mono', monospace;
   --font-accent: 'Fraunces', serif;
-
   --shape-radius: 18px 6px 18px 6px;
   --shape-radius-sm: 10px 4px 10px 4px;
   --shape-radius-lg: 24px 8px 24px 8px;
-
   --border-width: 1px;
   --border-style: solid;
-  --border-color: rgba(132, 169, 140, 0.35);
-
-  --glass-shadow: 0 8px 30px rgba(40, 55, 40, 0.1);
-  --shadow-active: 0 2px 12px rgba(40, 55, 40, 0.08);
   --surface-blur: 8px;
-  --panel-padding: 28px;
-  --space-gap: 20px;
-
-  --motion-duration: 350ms;
+  --panel-padding: 24px;
+  --space-gap: 18px;
+  --motion-duration: 300ms;
   --motion-timing: cubic-bezier(0.4, 0, 0.2, 1);
-  --btn-transform-hover: translateY(-2px) scale(1.01);
-  --btn-shadow-hover: 0 10px 24px rgba(82, 183, 136, 0.2);
-  --btn-transform-active: translateY(0) scale(1);
-
-  --md-h1-color: #52b788;
-  --md-h2-color: #74c69d;
-  --md-h3-color: #95d5b2;
-  --md-h4-color: #a3b18a;
-  --md-code-inline-bg: rgba(82, 183, 136, 0.12);
-  --md-code-inline-color: #74c69d;
-  --md-code-block-bg: rgba(45, 55, 46, 0.6);
-  --md-code-border: rgba(132, 169, 140, 0.35);
-  --md-quote-bg: rgba(82, 183, 136, 0.06);
-  --md-quote-border: #52b788;
-  --md-quote-text: #d8f3dc;
+  --btn-transform-hover: translateY(-1px);
+  --btn-transform-active: translateY(0);
+  --md-h1-color: #74c69d;
+  --md-h2-color: #52b788;
   --md-math-color: #74c69d;
   --md-wikilink-color: #52b788;
-  --md-wikilink-bg: rgba(82, 183, 136, 0.15);
 }
 
-/* Light Mode Overrides */
-[data-mode='light'] {
-  --bg-gradient: linear-gradient(135deg, #f8fafc 0%, #ebedee 100%);
-  --glass-bg: rgba(255, 255, 255, 0.75);
-  --glass-border: rgba(0, 0, 0, 0.12);
-  --glass-hover: rgba(0, 0, 0, 0.06);
-  --drawer-bg: rgba(255, 255, 255, 0.98);
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
+[data-theme='zen-botanical'][data-mode='dark'],
+[data-theme='forest'][data-mode='dark'] {
+  color-scheme: dark;
+  --surface-0: #141b15;
+  --surface-1: #1b251c;
+  --surface-2: #232f24;
+  --surface-3: #2e3d30;
+  --sidebar-bg: #172018;
+  --titlebar-bg: #1b251c;
+  --input-bg: #131a14;
+  --bg-gradient: linear-gradient(135deg, #1b251c 0%, #141b15 100%);
+  --bg-primary: #141b15;
+  --glass-bg: #1b251c;
+  --glass-border: #698a6d;
+  --glass-hover: #2e3d30;
+  --drawer-bg: #1b251c;
+  --border-color: #698a6d;
+  --text-primary: #edf2f4;
+  --text-secondary: #bdd0bf;
+  --text-muted: #a2baa5;
+  --text-on-accent: #091a0e;
+  --accent-primary: #52b788;
+  --accent-secondary: #74c69d;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  --btn-shadow-hover: 0 6px 18px rgba(82, 183, 136, 0.25);
+  --md-h1-color: #74c69d;
+  --md-h2-color: #52b788;
+  --md-code-block-bg: #141b15;
+}
+
+[data-theme='zen-botanical'][data-mode='light'],
+[data-theme='forest'][data-mode='light'] {
+  color-scheme: light;
+  --surface-0: #edf2ec;
+  --surface-1: #f7faf6;
+  --surface-2: #e3ece1;
+  --surface-3: #d3e0d0;
+  --sidebar-bg: #f1f5f0;
+  --titlebar-bg: #f7faf6;
+  --input-bg: #ffffff;
+  --bg-gradient: #edf2ec;
+  --bg-primary: #edf2ec;
+  --glass-bg: #f7faf6;
+  --glass-border: #647f69;
+  --glass-hover: #d3e0d0;
+  --drawer-bg: #f7faf6;
+  --border-color: #647f69;
+  --text-primary: #1b2a1e;
+  --text-secondary: #3b5240;
+  --text-muted: #4c6652;
+  --text-on-accent: #ffffff;
+  --accent-primary: #2d6a4f;
+  --accent-secondary: #40916c;
+  --accent-gradient: var(--accent-primary);
+  --glass-shadow: 0 2px 10px rgba(45, 106, 79, 0.08);
+  --btn-shadow-hover: 0 4px 12px rgba(45, 106, 79, 0.18);
+  --md-h1-color: #2d6a4f;
+  --md-h2-color: #40916c;
+  --md-code-inline-bg: rgba(45, 106, 79, 0.08);
+  --md-code-inline-color: #2d6a4f;
+  --md-code-block-bg: #e3ece1;
+  --md-table-header-bg: #e3ece1;
 }
 
 /* 4-Role Typographic Utility Classes */
@@ -557,34 +850,34 @@
 .texture-scanlines {
   background-image: repeating-linear-gradient(
     0deg,
-    rgba(0, 0, 0, 0.2),
-    rgba(0, 0, 0, 0.2) 1px,
+    rgba(0, 0, 0, 0.16),
+    rgba(0, 0, 0, 0.16) 1px,
     transparent 1px,
     transparent 3px
   );
 }
 
 .texture-cad-grid {
-  background-image: 
+  background-image:
     linear-gradient(to right, rgba(2, 132, 199, 0.08) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(2, 132, 199, 0.08) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
 .texture-broadsheet {
-  background-image: radial-gradient(rgba(180, 160, 130, 0.12) 1px, transparent 0);
+  background-image: radial-gradient(rgba(120, 113, 108, 0.1) 1px, transparent 0);
   background-size: 16px 16px;
 }
 
 .texture-pixel-matrix {
-  background-image: radial-gradient(rgba(0, 0, 0, 0.12) 1px, transparent 0);
+  background-image: radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 0);
   background-size: 8px 8px;
 }
 
 .texture-obsidian {
-  background-color: #050505;
+  /* Uses surface-0 / bg-gradient */
 }
 
 .texture-cockpit {
-  /* Subtle modern refraction */
+  /* Clean surface backdrop */
 }

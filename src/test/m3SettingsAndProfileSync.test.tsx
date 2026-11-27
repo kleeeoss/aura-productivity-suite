@@ -50,6 +50,17 @@ function resetAllStores(): void {
   useSyncStore.setState({ mode: 'local-only', status: 'local-only', userEmail: null });
 }
 
+async function openSettingsSection(container: HTMLElement, sectionLabel: string) {
+  const navBtn = Array.from(container.querySelectorAll('nav button')).find((b) =>
+    b.textContent?.includes(sectionLabel)
+  ) as HTMLButtonElement | undefined;
+  if (navBtn) {
+    await act(async () => {
+      navBtn.click();
+    });
+  }
+}
+
 describe('F7 & F8: Settings Data Actions, Safety Snapshots & Profile Sync', () => {
   let memoryDriver: MemoryDriver;
   let memoryVault: MemoryVaultDriver;
@@ -551,6 +562,7 @@ describe('F7 & F8: Settings Data Actions, Safety Snapshots & Profile Sync', () =
           </ToastProvider>
         );
       });
+      await openSettingsSection(container, 'Data & Shortcuts');
 
       const exportBtn = Array.from(container.querySelectorAll('button')).find((b) =>
         b.textContent?.includes('Export Raw JSON')
@@ -590,6 +602,7 @@ describe('F7 & F8: Settings Data Actions, Safety Snapshots & Profile Sync', () =
           </ToastProvider>
         );
       });
+      await openSettingsSection(container, 'Data & Shortcuts');
 
       const backupJson = {
         'settings-storage': JSON.stringify({
@@ -667,6 +680,7 @@ describe('F7 & F8: Settings Data Actions, Safety Snapshots & Profile Sync', () =
           </ToastProvider>
         );
       });
+      await openSettingsSection(container, 'Data & Shortcuts');
 
       const clearBtn = Array.from(container.querySelectorAll('button')).find((b) =>
         b.textContent?.includes('Clear Data')
@@ -720,6 +734,7 @@ describe('F7 & F8: Settings Data Actions, Safety Snapshots & Profile Sync', () =
           </ToastProvider>
         );
       });
+      await openSettingsSection(container, 'Data & Shortcuts');
 
       const resetBtn = Array.from(container.querySelectorAll('button')).find((b) =>
         b.textContent?.includes('Reset App')
@@ -758,6 +773,7 @@ describe('F7 & F8: Settings Data Actions, Safety Snapshots & Profile Sync', () =
           </ToastProvider>
         );
       });
+      await openSettingsSection(container, 'Sync & Backups');
 
       const pkgExportBtn = Array.from(container.querySelectorAll('button')).find((b) =>
         b.textContent?.includes('Export Workspace')
@@ -786,6 +802,7 @@ describe('F7 & F8: Settings Data Actions, Safety Snapshots & Profile Sync', () =
           </ToastProvider>
         );
       });
+      await openSettingsSection(container, 'Data & Shortcuts');
 
       const v1BackupJson = {
         'app-storage-v2': JSON.stringify({
@@ -860,6 +877,7 @@ describe('F7 & F8: Settings Data Actions, Safety Snapshots & Profile Sync', () =
           </ToastProvider>
         );
       });
+      await openSettingsSection(container, 'Data & Shortcuts');
 
       const backupJson = {
         'settings-storage': JSON.stringify({
@@ -1035,6 +1053,7 @@ describe('F7 & F8: Settings Data Actions, Safety Snapshots & Profile Sync', () =
           </ToastProvider>
         );
       });
+      await openSettingsSection(container, 'Data & Shortcuts');
 
       // 1. Export Raw JSON
       const exportBtn = Array.from(container.querySelectorAll('button')).find((b) =>

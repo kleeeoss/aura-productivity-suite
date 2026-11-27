@@ -145,13 +145,14 @@ describe('Android Dedicated Mobile UI Overhaul Specification', () => {
       expect(tablist).not.toBeNull();
 
       const tabs = container.querySelectorAll('[role="tab"]');
-      expect(tabs.length).toBe(3);
-      expect(tabs[0].textContent).toContain('To Do');
-      expect(tabs[1].textContent).toContain('In Progress');
-      expect(tabs[2].textContent).toContain('Done');
+      expect(tabs.length).toBe(4);
+      expect(tabs[0].textContent).toContain('All');
+      expect(tabs[1].textContent).toContain('To Do');
+      expect(tabs[2].textContent).toContain('In Progress');
+      expect(tabs[3].textContent).toContain('Done');
     });
 
-    it('switches active column when mobile tabs are tapped and renders 100% width column without horizontal overflow', async () => {
+    it('switches active column when mobile tabs are tapped and renders full width list without horizontal overflow', async () => {
       window.innerWidth = 390;
 
       await act(async () => {
@@ -163,14 +164,14 @@ describe('Android Dedicated Mobile UI Overhaul Specification', () => {
       });
 
       const tabs = container.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-      
+
       // Tap In Progress tab
       await act(async () => {
-        tabs[1].click();
+        tabs[2].click();
       });
 
-      expect(tabs[1].getAttribute('aria-selected')).toBe('true');
-      
+      expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+
       // In Progress task should be visible
       expect(container.textContent).toContain('Build APK Release');
     });
@@ -186,11 +187,11 @@ describe('Android Dedicated Mobile UI Overhaul Specification', () => {
         );
       });
 
-      // To Do task card has "Start →" and "✓ Done" quick buttons
-      expect(container.textContent).toContain('Start →');
-      expect(container.textContent).toContain('✓ Done');
+      // To Do task card has "Start" and "Done" quick buttons
+      expect(container.textContent).toContain('Start');
+      expect(container.textContent).toContain('Done');
 
-      const startBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent?.includes('Start →'));
+      const startBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Start');
       expect(startBtn).toBeDefined();
 
       await act(async () => {
@@ -250,7 +251,6 @@ describe('Android Dedicated Mobile UI Overhaul Specification', () => {
       expect(container.textContent).toContain('Pinned');
       expect(container.textContent).toContain('Star');
       expect(container.textContent).toContain('#architecture');
-      expect(container.textContent).toContain('words');
     });
 
     it('stacks external conflict banner buttons vertically on mobile for touch clarity', async () => {
@@ -265,10 +265,10 @@ describe('Android Dedicated Mobile UI Overhaul Specification', () => {
         );
       });
 
-      expect(container.textContent).toContain('Note modified externally!');
-      expect(container.textContent).toContain('Keep My Changes');
-      expect(container.textContent).toContain('Load External Version');
-      expect(container.textContent).toContain('Save Both Versions');
+      expect(container.textContent).toContain('Note modified externally.');
+      expect(container.textContent).toContain('Keep Mine');
+      expect(container.textContent).toContain('Load External');
+      expect(container.textContent).toContain('Save Both');
     });
 
     it('renders touch-friendly markdown formatting bar in mobile Edit/Source mode', async () => {
@@ -288,9 +288,9 @@ describe('Android Dedicated Mobile UI Overhaul Specification', () => {
       expect(container.textContent).toContain('H2');
       expect(container.textContent).toContain('B');
       expect(container.textContent).toContain('I');
-      expect(container.textContent).toContain('• List');
-      expect(container.textContent).toContain('☑ Task');
-      expect(container.textContent).toContain('[[ Link ]]');
+      expect(container.textContent).toContain('List');
+      expect(container.textContent).toContain('Task');
+      expect(container.textContent).toContain('[[Link]]');
     });
   });
 

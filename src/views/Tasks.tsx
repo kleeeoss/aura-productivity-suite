@@ -1,50 +1,89 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { GlassPanel } from '../components/GlassPanel';
 import { useTaskStore, type Task, type TaskStatus } from '../store/useTaskStore';
-import { Plus, Trash2, CheckCircle, Circle, Clock, Tag as TagIcon, ListTodo } from 'lucide-react';
+import {
+  Plus,
+  Trash2,
+  CheckCircle,
+  Circle,
+  Clock,
+  Tag as TagIcon,
+  ListTodo,
+  Search,
+  Check,
+  ArrowRight,
+  ArrowLeft,
+  RotateCcw,
+} from 'lucide-react';
 import { DndContext, DragOverlay, closestCorners, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragStartEvent, DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import TaskDetailsPanel from '../components/TaskDetailsPanel';
 import { useToast } from '../contexts/ToastContext';
+import { SegmentedControl, Select } from '../components/ui';
 
 const COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: 'todo', label: 'To Do' },
   { id: 'in-progress', label: 'In Progress' },
-  { id: 'done', label: 'Done' }
+  { id: 'done', label: 'Done' },
 ];
 
-const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task, onClick: () => void, isMobile?: boolean }) => {
+type MobileTaskTab = 'all' | TaskStatus;
+
+const PRIORITY_FILTER_OPTIONS = [
+  { value: 'all', label: 'All Priorities' },
+  { value: 'high', label: 'High Priority' },
+  { value: 'medium', label: 'Medium Priority' },
+  { value: 'low', label: 'Low Priority' },
+];
+
+const PRIORITY_COLORS: Record<Task['priority'], string> = {
+  high: '#ef4444',
+  medium: '#f59e0b',
+  low: '#64748b',
+};
+
+const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task; onClick: () => void; isMobile?: boolean }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
   const { deleteTask, moveTask } = useTaskStore();
   const { toast } = useToast();
 
-  const style = {
+  const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
-    opacity: isDragging ? 0.5 : 1,
+    opacity: isDragging ? 0.45 : 1,
     zIndex: isDragging ? 10 : 1,
-    cursor: 'grab'
+    cursor: 'grab',
   };
 
-  const completedSubtasks = task.subtasks?.filter(s => s.completed).length || 0;
+  const completedSubtasks = task.subtasks?.filter((s) => s.completed).length || 0;
   const totalSubtasks = task.subtasks?.length || 0;
 
   return (
-    <div 
-      ref={setNodeRef} 
-      style={{ ...style, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px', background: 'var(--glass-bg)', borderRadius: '8px', border: '1px solid var(--glass-border)' }}
-      {...attributes} 
+    <div
+      ref={setNodeRef}
+      style={{
+        ...style,
+        flexShrink: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '8px',
+        padding: '11px 12px',
+        background: 'var(--surface-2, var(--glass-bg))',
+        borderRadius: 'var(--shape-radius-sm, 7px)',
+        border: '1px solid var(--border-color, var(--glass-border))',
+      }}
+      {...attributes}
       {...listeners}
       onClick={onClick}
     >
       {task.colorLabel && (
-        <div style={{ width: '32px', height: '4px', borderRadius: '2px', background: task.colorLabel, marginBottom: '4px' }} />
+        <div style={{ width: '28px', height: '3px', borderRadius: '2px', background: task.colorLabel }} />
       )}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
-          <button 
+          <button
             type="button"
             style={{ flexShrink: 0, display: 'flex', alignItems: 'center', background: 'transparent', border: 'none', cursor: 'pointer', padding: '2px' }}
             onClick={(e) => {
@@ -54,29 +93,55 @@ const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task, onCl
               toast(nextStatus === 'done' ? 'Task completed' : 'Task reopened', 'info');
             }}
             title={task.status === 'done' ? 'Mark To Do' : 'Mark Done'}
+            aria-label={task.status === 'done' ? `Reopen ${task.title}` : `Complete ${task.title}`}
           >
-            {task.status === 'done' ? <CheckCircle color="var(--success)" size={18} /> : <Circle color="var(--text-secondary)" size={18} />}
+            {task.status === 'done' ? (
+              <CheckCircle color="var(--success)" size={16} />
+            ) : (
+              <Circle color="var(--text-secondary)" size={16} />
+            )}
           </button>
-          <span style={{ minWidth: 0, wordBreak: 'break-word', overflowWrap: 'break-word', fontWeight: '500', textDecoration: task.status === 'done' ? 'line-through' : 'none', color: task.status === 'done' ? 'var(--text-secondary)' : 'var(--text-primary)' }}>
+          <span
+            style={{
+              minWidth: 0,
+              wordBreak: 'break-word',
+              overflowWrap: 'break-word',
+              fontWeight: 500,
+              fontSize: '0.9rem',
+              textDecoration: task.status === 'done' ? 'line-through' : 'none',
+              color: task.status === 'done' ? 'var(--text-secondary)' : 'var(--text-primary)',
+            }}
+          >
             {task.title}
           </span>
         </div>
-        <button 
-          className="glass-button" 
-          style={{ padding: '6px', minWidth: '36px', minHeight: '36px', color: 'var(--danger)', border: 'none', background: 'transparent', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} 
-          onClick={(e) => { 
-            e.stopPropagation(); 
-            deleteTask(task.id); 
+        <button
+          type="button"
+          className="glass-button"
+          style={{
+            padding: '4px',
+            minWidth: '30px',
+            minHeight: '30px',
+            minBlockSize: '30px',
+            color: 'var(--text-secondary)',
+            border: 'none',
+            background: 'transparent',
+            flexShrink: 0,
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            deleteTask(task.id);
             toast('Task deleted', 'info');
           }}
           title="Delete task"
+          aria-label={`Delete ${task.title}`}
         >
-          <Trash2 size={16} />
+          <Trash2 size={14} />
         </button>
       </div>
 
       {isMobile && (
-        <div style={{ display: 'flex', gap: '6px', marginTop: '4px', flexWrap: 'wrap' }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', gap: '6px', marginTop: '2px', flexWrap: 'wrap' }} onClick={(e) => e.stopPropagation()}>
           {task.status === 'todo' && (
             <>
               <button
@@ -88,7 +153,7 @@ const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task, onCl
                   toast('Moved to In Progress', 'info');
                 }}
               >
-                Start →
+                <ArrowRight size={13} /> Start
               </button>
               <button
                 type="button"
@@ -99,7 +164,7 @@ const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task, onCl
                   toast('Task completed', 'success');
                 }}
               >
-                ✓ Done
+                <Check size={13} /> Done
               </button>
             </>
           )}
@@ -114,7 +179,7 @@ const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task, onCl
                   toast('Moved back to To Do', 'info');
                 }}
               >
-                ← To Do
+                <ArrowLeft size={13} /> To Do
               </button>
               <button
                 type="button"
@@ -125,7 +190,7 @@ const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task, onCl
                   toast('Task completed', 'success');
                 }}
               >
-                ✓ Done
+                <Check size={13} /> Done
               </button>
             </>
           )}
@@ -140,7 +205,7 @@ const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task, onCl
                   toast('Reopened to In Progress', 'info');
                 }}
               >
-                ↺ In Progress
+                <RotateCcw size={13} /> In Progress
               </button>
               <button
                 type="button"
@@ -151,28 +216,43 @@ const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task, onCl
                   toast('Moved to To Do', 'info');
                 }}
               >
-                ← To Do
+                <ArrowLeft size={13} /> To Do
               </button>
             </>
           )}
         </div>
       )}
 
-      {(task.tags?.length > 0 || totalSubtasks > 0 || task.estimatedDuration || task.dueDate) && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+      {(task.tags?.length > 0 || totalSubtasks > 0 || task.estimatedDuration || task.dueDate || task.priority !== 'medium') && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              textTransform: 'capitalize',
+            }}
+          >
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: PRIORITY_COLORS[task.priority] }} />
+            {task.priority}
+          </span>
           {task.dueDate && (
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: new Date(task.dueDate) < new Date() ? 'var(--danger)' : 'inherit' }}>
-              <Clock size={12} /> {new Date(task.dueDate).toLocaleDateString()}
+            <span className="tabular-nums" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: new Date(task.dueDate) < new Date() ? 'var(--danger)' : 'inherit' }}>
+              <Clock size={11} /> {new Date(task.dueDate).toLocaleDateString()}
             </span>
           )}
           {task.estimatedDuration && (
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><Clock size={12} /> {task.estimatedDuration}m</span>
+            <span className="tabular-nums" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <Clock size={11} /> {task.estimatedDuration}m
+            </span>
           )}
           {totalSubtasks > 0 && (
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><ListTodo size={12} /> {completedSubtasks}/{totalSubtasks}</span>
+            <span className="tabular-nums" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <ListTodo size={11} /> {completedSubtasks}/{totalSubtasks}
+            </span>
           )}
-          {task.tags?.map(tag => (
-            <span key={tag} style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--glass-hover)', padding: '2px 6px', borderRadius: '4px' }}>
+          {task.tags?.map((tag) => (
+            <span key={tag} style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', background: 'var(--surface-3, var(--glass-hover))', padding: '1px 6px', borderRadius: '4px' }}>
               <TagIcon size={10} /> {tag}
             </span>
           ))}
@@ -183,21 +263,26 @@ const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task, onCl
 });
 
 const Tasks = () => {
-  const { tasks, addTask, moveTask } = useTaskStore();
+  const { tasks, addTask, moveTask, deleteTask } = useTaskStore();
   const activeTasks = useMemo(() => tasks.filter((t) => !t.deletedAt), [tasks]);
+
   const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [inlineDraftColumn, setInlineDraftColumn] = useState<TaskStatus | null>(null);
+  const [inlineDraftTitle, setInlineDraftTitle] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState('all');
+  const [viewMode, setViewMode] = useState<'board' | 'list'>('board');
+
   const [activeId, setActiveId] = useState<string | null>(null);
   const [activeDetailsId, setActiveDetailsId] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth <= 768 : false
   );
-  const [activeMobileTab, setActiveMobileTab] = useState<TaskStatus>('todo');
+  const [activeMobileTab, setActiveMobileTab] = useState<MobileTaskTab>('all');
   const { toast } = useToast();
 
   useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth <= 768);
-    };
+    const handleResize = () => setIsMobile(window.innerWidth <= 768);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -207,13 +292,21 @@ const Tasks = () => {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  const handleAddTask = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTaskTitle.trim()) return;
+  const filteredTasks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return activeTasks.filter((t) => {
+      if (priorityFilter !== 'all' && t.priority !== priorityFilter) return false;
+      if (q && !t.title.toLowerCase().includes(q) && !t.category.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [activeTasks, priorityFilter, searchQuery]);
+
+  const createTaskInStatus = (title: string, status: TaskStatus) => {
+    if (!title.trim()) return;
     addTask({
-      title: newTaskTitle,
+      title: title.trim(),
       description: '',
-      status: isMobile ? activeMobileTab : 'todo',
+      status,
       priority: 'medium',
       projectId: null,
       category: 'General',
@@ -221,10 +314,20 @@ const Tasks = () => {
       estimatedDuration: null,
       tags: [],
       notes: '',
-      subtasks: []
+      subtasks: [],
     });
+    toast('Task created', 'success');
+  };
+
+  const handleAddTask = (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetStatus: TaskStatus = isMobile
+      ? activeMobileTab === 'all'
+        ? 'todo'
+        : activeMobileTab
+      : 'todo';
+    createTaskInStatus(newTaskTitle, targetStatus);
     setNewTaskTitle('');
-    toast('Task created successfully', 'success');
   };
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -236,198 +339,375 @@ const Tasks = () => {
     setActiveId(null);
     if (!over) return;
 
-    const activeId = active.id;
-    const overId = over.id;
+    const dragId = active.id as string;
+    const overId = over.id as string;
+    const overIsColumn = COLUMNS.some((c) => c.id === overId);
+    const targetStatus = overIsColumn
+      ? (overId as TaskStatus)
+      : activeTasks.find((t) => t.id === overId)?.status;
 
-    // Find if we dropped over a column directly or over a task in a column
-    const overIsColumn = COLUMNS.some(c => c.id === overId);
-    let targetStatus = overIsColumn ? overId as TaskStatus : activeTasks.find(t => t.id === overId)?.status;
-
-    if (targetStatus && activeId !== overId) {
-       moveTask(activeId as string, targetStatus);
+    if (targetStatus && dragId !== overId) {
+      moveTask(dragId, targetStatus);
     }
   };
 
-  const activeTask = activeTasks.find(t => t.id === activeId);
+  const activeTask = activeTasks.find((t) => t.id === activeId);
+
+  const mobileVisibleTasks = useMemo(() => {
+    if (activeMobileTab === 'all') return filteredTasks;
+    return filteredTasks.filter((t) => t.status === activeMobileTab);
+  }, [filteredTasks, activeMobileTab]);
 
   return (
-    <div 
+    <div
       className={`tasks-view-container ${activeDetailsId ? 'details-open' : ''}`}
-      style={{ 
-        display: 'flex', 
-        flexDirection: 'column', 
-        gap: isMobile ? '16px' : '24px', 
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
         height: '100%',
         minHeight: 0,
         width: '100%',
         maxWidth: '100%',
-        marginRight: (!isMobile && activeDetailsId) ? '410px' : '0px',
+        marginRight: !isMobile && activeDetailsId ? '410px' : '0px',
         transition: 'margin-right 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
       }}
     >
-      <header style={{ flexShrink: 0 }}>
-        <h1 style={{ fontSize: 'clamp(1.75rem, 5vw, 2.5rem)', marginBottom: '8px' }}>Project Board</h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: isMobile ? '0.9rem' : '1rem' }}>
-          Manage your tasks, projects, and deadlines seamlessly.
-        </p>
-      </header>
-      
-      <form onSubmit={handleAddTask} style={{ display: 'flex', gap: '8px', flexShrink: 0, width: '100%' }}>
-        <input 
-          type="text" 
-          className="glass-input" 
-          placeholder={isMobile ? `Add task to ${COLUMNS.find(c => c.id === activeMobileTab)?.label}...` : "What needs to be done?"} 
-          value={newTaskTitle}
-          onChange={(e) => setNewTaskTitle(e.target.value)}
-          style={{ minHeight: '44px', flex: 1, minWidth: 0 }}
-        />
-        <button type="submit" className="glass-button primary" style={{ whiteSpace: 'nowrap', minHeight: '44px', padding: '0 16px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Plus size={18} />
-          <span>Add</span>
-        </button>
-      </form>
+      {/* Unified Header + Controls */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: isMobile ? 'stretch' : 'center',
+          flexDirection: isMobile ? 'column' : 'row',
+          gap: '12px',
+          flexShrink: 0,
+          paddingBottom: '12px',
+          borderBottom: '1px solid var(--border-color, var(--glass-border))',
+        }}
+      >
+        <div>
+          <h1 style={{ fontSize: isMobile ? '1.35rem' : '1.5rem', margin: 0, fontWeight: 600 }}>Tasks</h1>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', margin: '2px 0 0' }}>
+            {activeTasks.filter((t) => t.status !== 'done').length} open · {activeTasks.filter((t) => t.status === 'done').length} completed
+          </p>
+        </div>
 
-      {/* Mobile Segmented Column Tabs */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', minWidth: isMobile ? '100%' : '190px', flex: isMobile ? '1 1 100%' : undefined }}>
+            <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+            <input
+              type="text"
+              className="glass-input"
+              placeholder="Filter tasks..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ paddingLeft: '30px' }}
+              aria-label="Filter tasks"
+            />
+          </div>
+
+          <div style={{ width: isMobile ? '100%' : '155px' }}>
+            <Select
+              ariaLabel="Filter by priority"
+              value={priorityFilter}
+              onChange={setPriorityFilter}
+              options={PRIORITY_FILTER_OPTIONS}
+            />
+          </div>
+
+          {!isMobile && (
+            <SegmentedControl
+              ariaLabel="Tasks layout mode"
+              value={viewMode}
+              onChange={(v) => setViewMode(v as 'board' | 'list')}
+              options={[
+                { value: 'board', label: 'Board' },
+                { value: 'list', label: 'List' },
+              ]}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Quick Add Input (Mobile & Desktop List view — Desktop Board uses column header + Add) */}
+      {(isMobile || viewMode === 'list') && (
+        <form onSubmit={handleAddTask} style={{ display: 'flex', gap: '8px', flexShrink: 0, width: '100%' }}>
+          <input
+            type="text"
+            className="glass-input"
+            placeholder={
+              isMobile && activeMobileTab !== 'all'
+                ? `Add task to ${COLUMNS.find((c) => c.id === activeMobileTab)?.label}...`
+                : 'New task title...'
+            }
+            value={newTaskTitle}
+            onChange={(e) => setNewTaskTitle(e.target.value)}
+            style={{ flex: 1, minWidth: 0 }}
+          />
+          <button type="submit" className="glass-button primary" style={{ whiteSpace: 'nowrap' }}>
+            <Plus size={16} /> Add Task
+          </button>
+        </form>
+      )}
+
+      {/* Mobile 4-tab Filter Bar (All | To Do | In Progress | Done) */}
       {isMobile && (
-        <div
-          role="tablist"
-          aria-label="Task board columns"
-          style={{
-            display: 'flex',
-            gap: '6px',
-            background: 'var(--glass-bg)',
-            padding: '4px',
-            borderRadius: '12px',
-            border: '1px solid var(--glass-border)',
-            width: '100%',
-            flexShrink: 0,
-          }}
-        >
-          {COLUMNS.map((col) => {
-            const count = activeTasks.filter((t) => t.status === col.id).length;
-            const isSelected = activeMobileTab === col.id;
-            return (
-              <button
-                key={col.id}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => setActiveMobileTab(col.id)}
-                className={`glass-button ${isSelected ? 'primary' : ''}`}
-                style={{
-                  flex: 1,
-                  minHeight: '44px',
-                  justifyContent: 'center',
-                  padding: '6px 8px',
-                  fontSize: '0.85rem',
-                  fontWeight: isSelected ? '600' : 'normal',
-                  border: isSelected ? 'none' : '1px solid transparent',
-                  borderRadius: '8px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
-                <span>{col.label}</span>
-                <span
-                  style={{
-                    fontSize: '0.75rem',
-                    padding: '2px 6px',
-                    borderRadius: '10px',
-                    background: isSelected ? 'rgba(255,255,255,0.25)' : 'var(--glass-hover)',
-                  }}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
+        <div style={{ flexShrink: 0 }}>
+          <SegmentedControl
+            ariaLabel="Task board columns"
+            value={activeMobileTab}
+            onChange={(val) => setActiveMobileTab(val as MobileTaskTab)}
+            options={[
+              { value: 'all', label: `All (${filteredTasks.length})` },
+              ...COLUMNS.map((col) => ({
+                value: col.id,
+                label: `${col.label} (${filteredTasks.filter((t) => t.status === col.id).length})`,
+              })),
+            ]}
+          />
         </div>
       )}
 
-      <div 
-        className="tasks-board-columns"
-        style={{ 
-          display: 'flex', 
-          gap: isMobile ? '12px' : '24px', 
-          flex: 1, 
-          minHeight: 0,
-          width: '100%',
-          overflowX: isMobile ? 'hidden' : 'auto', 
-          paddingBottom: '12px',
-          alignItems: 'stretch'
-        }}
-      >
-        <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-          {COLUMNS.map(column => {
-            const columnTasks = activeTasks.filter(t => t.status === column.id);
-            const isVisible = !isMobile || column.id === activeMobileTab;
-            return (
-              <GlassPanel 
-                key={column.id} 
-                style={{ 
-                  flex: isMobile ? '1 1 100%' : '1 1 320px', 
-                  minWidth: isMobile ? '0px' : '280px', 
-                  maxWidth: isMobile ? '100%' : '500px',
-                  width: isMobile ? '100%' : undefined,
-                  display: isVisible ? 'flex' : 'none',
-                  flexDirection: 'column', 
-                  gap: '16px',
-                  height: '100%',
-                  maxHeight: '100%',
-                  minHeight: 0,
-                  overflow: 'hidden'
-                }}
-              >
-                {!isMobile && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--glass-border)', paddingBottom: '12px', flexShrink: 0 }}>
-                    <h3 style={{ textTransform: 'uppercase', fontSize: '0.9rem', letterSpacing: '1px' }}>{column.label}</h3>
-                    <span style={{ background: 'var(--glass-hover)', padding: '2px 8px', borderRadius: '12px', fontSize: '0.8rem' }}>{columnTasks.length}</span>
-                  </div>
-                )}
-                
-                <SortableContext items={columnTasks.map(t => t.id)}>
-                  <div 
-                    className="task-column-scroll"
-                    style={{ 
-                      display: 'flex', 
-                      flexDirection: 'column', 
-                      gap: '12px', 
-                      flex: 1, 
-                      minHeight: '120px',
-                      overflowY: 'auto',
-                      paddingRight: '6px'
+      {/* Content Area */}
+      {isMobile ? (
+        <div
+          className="task-column-scroll"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
+            flex: 1,
+            minHeight: 0,
+            overflowY: 'auto',
+          }}
+        >
+          {mobileVisibleTasks.length === 0 ? (
+            <GlassPanel style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+              No matching tasks.
+            </GlassPanel>
+          ) : (
+            <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+              <SortableContext items={mobileVisibleTasks.map((t) => t.id)}>
+                {mobileVisibleTasks.map((task) => (
+                  <SortableTask key={task.id} task={task} onClick={() => setActiveDetailsId(task.id)} isMobile />
+                ))}
+              </SortableContext>
+            </DndContext>
+          )}
+        </div>
+      ) : viewMode === 'list' ? (
+        <GlassPanel className="tasks-list-view" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px' }}>
+          {filteredTasks.length === 0 ? (
+            <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+              No tasks match the current filter.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              {filteredTasks.map((task, idx) => (
+                <div
+                  key={task.id}
+                  onClick={() => setActiveDetailsId(task.id)}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'auto 1fr 120px 100px 40px',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '10px 14px',
+                    borderBottom: idx < filteredTasks.length - 1 ? '1px solid var(--border-color, var(--glass-border))' : 'none',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <button
+                    type="button"
+                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '2px', display: 'flex' }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      moveTask(task.id, task.status === 'done' ? 'todo' : 'done');
+                    }}
+                    aria-label={task.status === 'done' ? `Reopen ${task.title}` : `Complete ${task.title}`}
+                  >
+                    {task.status === 'done' ? (
+                      <CheckCircle size={16} color="var(--success)" />
+                    ) : (
+                      <Circle size={16} color="var(--text-secondary)" />
+                    )}
+                  </button>
+                  <span
+                    style={{
+                      fontWeight: 500,
+                      fontSize: '0.9rem',
+                      textDecoration: task.status === 'done' ? 'line-through' : 'none',
+                      color: task.status === 'done' ? 'var(--text-secondary)' : 'var(--text-primary)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
                     }}
                   >
-                    {columnTasks.length === 0 ? (
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', minHeight: '120px', border: '1px dashed var(--glass-border)', borderRadius: '8px', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                        No tasks in {column.label}
-                      </div>
-                    ) : (
-                      columnTasks.map(task => (
-                        <SortableTask key={task.id} task={task} onClick={() => setActiveDetailsId(task.id)} isMobile={isMobile} />
-                      ))
-                    )}
+                    {task.title}
+                  </span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    {COLUMNS.find((c) => c.id === task.status)?.label}
+                  </span>
+                  <span style={{ fontSize: '0.78rem', textTransform: 'capitalize', color: PRIORITY_COLORS[task.priority] }}>
+                    {task.priority}
+                  </span>
+                  <button
+                    type="button"
+                    className="glass-button"
+                    style={{ border: 'none', background: 'transparent', padding: '4px', minBlockSize: '30px', color: 'var(--text-secondary)' }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteTask(task.id);
+                    }}
+                    aria-label={`Delete ${task.title}`}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </GlassPanel>
+      ) : (
+        <div
+          className="tasks-board-columns"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            gap: '16px',
+            flex: 1,
+            minHeight: 0,
+            width: '100%',
+            alignItems: 'stretch',
+          }}
+        >
+          <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+            {COLUMNS.map((column) => {
+              const columnTasks = filteredTasks.filter((t) => t.status === column.id);
+              return (
+                <GlassPanel
+                  key={column.id}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px',
+                    height: '100%',
+                    minHeight: 0,
+                    overflow: 'hidden',
+                    padding: '14px',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      paddingBottom: '8px',
+                      borderBottom: '1px solid var(--border-color, var(--glass-border))',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <h3 style={{ margin: 0, textTransform: 'uppercase', fontSize: '0.78rem', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+                        {column.label}
+                      </h3>
+                      <span className="tabular-nums" style={{ background: 'var(--surface-2, var(--glass-hover))', padding: '1px 7px', borderRadius: '999px', fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                        {columnTasks.length}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="glass-button"
+                      style={{ padding: '4px 8px', minBlockSize: '28px', fontSize: '0.76rem', border: 'none', background: 'transparent' }}
+                      onClick={() => {
+                        setInlineDraftColumn(column.id);
+                        setInlineDraftTitle('');
+                      }}
+                      title={`Add task to ${column.label}`}
+                    >
+                      <Plus size={14} /> Add
+                    </button>
                   </div>
-                </SortableContext>
-              </GlassPanel>
-            );
-          })}
-          
-          <DragOverlay>
-            {activeTask ? (
-              <div style={{ padding: '12px', background: 'var(--glass-bg)', borderRadius: '8px', border: '1px solid var(--glass-border)', opacity: 0.9 }}>
-                <div style={{ fontWeight: '500' }}>{activeTask.title}</div>
-              </div>
-            ) : null}
-          </DragOverlay>
-        </DndContext>
-      </div>
 
-      <TaskDetailsPanel 
-        taskId={activeDetailsId} 
-        onClose={() => setActiveDetailsId(null)} 
-      />
+                  {inlineDraftColumn === column.id && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        createTaskInStatus(inlineDraftTitle, column.id);
+                        setInlineDraftTitle('');
+                        setInlineDraftColumn(null);
+                      }}
+                      style={{ display: 'flex', gap: '6px', flexShrink: 0 }}
+                    >
+                      <input
+                        autoFocus
+                        type="text"
+                        className="glass-input"
+                        placeholder={`Add to ${column.label}...`}
+                        value={inlineDraftTitle}
+                        onChange={(e) => setInlineDraftTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') setInlineDraftColumn(null);
+                        }}
+                      />
+                      <button type="submit" className="glass-button primary" style={{ padding: '6px 10px' }}>
+                        <Plus size={14} />
+                      </button>
+                    </form>
+                  )}
+
+                  <SortableContext items={columnTasks.map((t) => t.id)}>
+                    <div
+                      className="task-column-scroll"
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                        flex: 1,
+                        minHeight: '120px',
+                        overflowY: 'auto',
+                        paddingRight: '4px',
+                      }}
+                    >
+                      {columnTasks.length === 0 ? (
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            height: '100%',
+                            minHeight: '100px',
+                            padding: '24px 12px',
+                            color: 'var(--text-secondary)',
+                            fontSize: '0.82rem',
+                          }}
+                        >
+                          No tasks in {column.label}
+                        </div>
+                      ) : (
+                        columnTasks.map((task) => (
+                          <SortableTask key={task.id} task={task} onClick={() => setActiveDetailsId(task.id)} />
+                        ))
+                      )}
+                    </div>
+                  </SortableContext>
+                </GlassPanel>
+              );
+            })}
+
+            <DragOverlay>
+              {activeTask ? (
+                <div style={{ padding: '10px 12px', background: 'var(--surface-2, var(--glass-bg))', borderRadius: 'var(--shape-radius-sm, 7px)', border: '1px solid var(--accent-primary)' }}>
+                  <div style={{ fontWeight: 500, fontSize: '0.9rem' }}>{activeTask.title}</div>
+                </div>
+              ) : null}
+            </DragOverlay>
+          </DndContext>
+        </div>
+      )}
+
+      <TaskDetailsPanel taskId={activeDetailsId} onClose={() => setActiveDetailsId(null)} />
     </div>
   );
 };

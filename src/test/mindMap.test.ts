@@ -5,7 +5,12 @@ import {
   cleanNodeText,
 } from '../extensions/mindmap/markdownToMindMap';
 import { mindMapToMarkdown } from '../extensions/mindmap/mindMapToMarkdown';
-import { computeMindMapLayout, measureNode } from '../extensions/mindmap/layoutEngine';
+import {
+  computeMindMapLayout,
+  measureNode,
+  wrapNodeText,
+  computeFitViewport,
+} from '../extensions/mindmap/layoutEngine';
 import type { MindMapNode } from '../extensions/types';
 
 describe('Mind Map Extension - Hierarchy Parsing, Serialization & Layout', () => {
@@ -334,7 +339,7 @@ describe('Mind Map Extension - Hierarchy Parsing, Serialization & Layout', () =>
 
       // Verify wiki-link pill indicator exists in rendered SVG markup
       expect(html).toContain('Open linked note: System Architecture');
-      expect(html).toContain('🔗');
+      expect(html).toContain('[[');
     });
   });
 
@@ -519,6 +524,45 @@ describe('Mind Map Extension - Hierarchy Parsing, Serialization & Layout', () =>
       expect(html).toContain('Brainstorming 2026');
       expect(html).toContain('Vision');
       expect(html).toContain('Offline First');
+    });
+
+    it('wraps long node labels cleanly without ellipsis truncation and computes padded auto-fit viewports', async () => {
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      const { MindMapCanvas } = await import('../extensions/mindmap/MindMapCanvas');
+      const React = await import('react');
+
+      const lines = wrapNodeText('Build a Production AI Product', 20);
+      expect(lines.length).toBeGreaterThanOrEqual(2);
+      expect(lines.join(' ')).toBe('Build a Production AI Product');
+
+      const longRoot: MindMapNode = {
+        id: 'root',
+        text: 'Build a Production AI Product',
+        level: 0,
+        children: [],
+      };
+      const sized = measureNode(longRoot);
+      expect(sized.height).toBeGreaterThan(48);
+
+      const viewport = computeFitViewport(
+        { minX: -200, minY: -120, maxX: 600, maxY: 180, width: 800, height: 300 },
+        900,
+        500,
+        56
+      );
+      // With 56px margin on both sides, drawable width is 900 - 112 = 788 -> scale <= 788 / 800
+      expect(viewport.zoom).toBeLessThanOrEqual(788 / 800 + 0.001);
+      expect(viewport.zoom).toBeGreaterThanOrEqual(0.3);
+
+      const html = renderToStaticMarkup(
+        React.createElement(MindMapCanvas, {
+          content: '# Build a Production AI Product\n\n## Architecture Details For Scale\n- Distributed Cache Layer',
+          noteTitle: 'Build a Production AI Product',
+        })
+      );
+      expect(html).toContain('Build a Production AI');
+      expect(html).toContain('Product');
+      expect(html).not.toContain('Build a Production AI Prod...');
     });
   });
 });

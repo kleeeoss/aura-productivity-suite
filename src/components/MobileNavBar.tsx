@@ -15,6 +15,7 @@ import {
   PenTool,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { SyncStatusBadge } from './SyncStatusBadge';
 
 interface NavItem {
   id: Tab;
@@ -81,17 +82,17 @@ export const MobileNavBar: React.FC = () => {
           right: 0,
           height: 'calc(64px + env(safe-area-inset-bottom, 0px))',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-          background: 'var(--glass-bg, rgba(20, 20, 30, 0.92))',
-          backdropFilter: 'blur(var(--surface-blur, 20px))',
-          WebkitBackdropFilter: 'blur(var(--surface-blur, 20px))',
-          borderTop: 'var(--border-width, 1px) var(--border-style, solid) var(--glass-border, rgba(255, 255, 255, 0.12))',
+          background: 'var(--surface-1, var(--glass-bg))',
+          backdropFilter: 'blur(var(--surface-blur, 16px))',
+          WebkitBackdropFilter: 'blur(var(--surface-blur, 16px))',
+          borderTop: 'var(--border-width, 1px) var(--border-style, solid) var(--border-color, var(--glass-border))',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-around',
           paddingLeft: 'max(8px, env(safe-area-inset-left, 0px))',
           paddingRight: 'max(8px, env(safe-area-inset-right, 0px))',
           zIndex: 90,
-          boxShadow: '0 -4px 20px rgba(0, 0, 0, 0.25)',
+          boxShadow: '0 -4px 16px rgba(0, 0, 0, 0.24)',
         }}
       >
         {primaryNavItems.map((item) => {
@@ -249,24 +250,27 @@ export const MobileNavBar: React.FC = () => {
                     All features and navigation hub
                   </span>
                 </div>
-                <button
-                  onClick={() => setIsDrawerOpen(false)}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    minWidth: '48px',
-                    minHeight: '48px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: '50%',
-                  }}
-                  aria-label="Close menu"
-                >
-                  <X size={20} />
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <SyncStatusBadge compact />
+                  <button
+                    onClick={() => setIsDrawerOpen(false)}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'var(--text-secondary)',
+                      cursor: 'pointer',
+                      minWidth: '48px',
+                      minHeight: '48px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: '50%',
+                    }}
+                    aria-label="Close menu"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
               </div>
 
               {/* Android Categorized Hub */}

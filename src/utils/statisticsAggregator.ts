@@ -15,6 +15,53 @@ export interface HeatmapDataPoint {
   focusMinutes: number;
 }
 
+export interface HeatmapGridModel {
+  columns: Array<Array<HeatmapDataPoint | null>>;
+  monthLabels: Array<{ colIndex: number; label: string }>;
+}
+
+/**
+ * Organizes chronological heatmap entries into Sunday-Saturday week columns
+ * alongside top month label positions.
+ */
+export const buildHeatmapGrid = (heatmapData: HeatmapDataPoint[]): HeatmapGridModel => {
+  if (heatmapData.length === 0) {
+    return { columns: [], monthLabels: [] };
+  }
+
+  const firstDay = new Date(`${heatmapData[0].date}T12:00:00`).getDay();
+  const padded: Array<HeatmapDataPoint | null> = [
+    ...Array.from({ length: firstDay }, () => null),
+    ...heatmapData,
+  ];
+
+  const columns: Array<Array<HeatmapDataPoint | null>> = [];
+  for (let i = 0; i < padded.length; i += 7) {
+    const slice = padded.slice(i, i + 7);
+    while (slice.length < 7) slice.push(null);
+    columns.push(slice);
+  }
+
+  const monthLabels: Array<{ colIndex: number; label: string }> = [];
+  let lastMonth = '';
+  columns.forEach((col, colIndex) => {
+    const firstValid = col.find((cell): cell is HeatmapDataPoint => cell !== null);
+    if (!firstValid) return;
+    const dateObj = new Date(`${firstValid.date}T12:00:00`);
+    const monthKey = format(dateObj, 'yyyy-MM');
+    if (monthKey !== lastMonth) {
+      const label = format(dateObj, 'MMM');
+      const prev = monthLabels[monthLabels.length - 1];
+      if (!prev || colIndex - prev.colIndex >= 2) {
+        monthLabels.push({ colIndex, label });
+      }
+      lastMonth = monthKey;
+    }
+  });
+
+  return { columns, monthLabels };
+};
+
 export interface CategoryDataPoint {
   name: string;
   value: number;

@@ -13,6 +13,7 @@ export interface ComputedNode extends MindMapNode {
   y: number;
   width: number;
   height: number;
+  lines: string[];
   side: 'left' | 'right';
   children: ComputedNode[];
 }
@@ -33,21 +34,84 @@ export interface LayoutResult {
 }
 
 /**
- * Measures estimated dimensions for a node based on text length and level
+ * Wraps node label text cleanly at word boundaries without truncating with ellipses.
  */
-export function measureNode(node: MindMapNode): { width: number; height: number } {
-  const charLength = Math.max(node.text.length, 6);
-  // Root node is slightly larger and bolder
+export function wrapNodeText(text: string, maxCharsPerLine = 22): string[] {
+  const normalized = text.trim();
+  if (!normalized) return [''];
+
+  const words = normalized.split(/\s+/);
+  const lines: string[] = [];
+  let current = '';
+
+  for (const word of words) {
+    if (!current) {
+      current = word;
+    } else if (current.length + 1 + word.length <= maxCharsPerLine) {
+      current = `${current} ${word}`;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+/**
+ * Measures estimated dimensions and wrapped lines for a node based on text and hierarchy level.
+ */
+export function measureNode(node: MindMapNode): { width: number; height: number; lines: string[] } {
+  const maxChars = node.level === 0 ? 22 : node.level === 1 ? 24 : 24;
+  const lines = wrapNodeText(node.text, maxChars);
+  const longestLine = Math.max(6, ...lines.map((l) => l.length));
+
   if (node.level === 0) {
-    const width = Math.min(320, Math.max(140, charLength * 11 + 40));
-    return { width, height: 48 };
+    const width = Math.min(340, Math.max(150, longestLine * 10.5 + 44));
+    const lineHeight = 20;
+    const height = Math.max(48, lines.length * lineHeight + 24);
+    return { width, height, lines };
   }
   if (node.level === 1) {
-    const width = Math.min(260, Math.max(110, charLength * 9 + 34));
-    return { width, height: 40 };
+    const width = Math.min(280, Math.max(120, longestLine * 8.6 + 38));
+    const lineHeight = 17;
+    const height = Math.max(40, lines.length * lineHeight + 20);
+    return { width, height, lines };
   }
-  const width = Math.min(240, Math.max(90, charLength * 8 + 30));
-  return { width, height: 36 };
+  const width = Math.min(260, Math.max(100, longestLine * 7.8 + 34));
+  const lineHeight = 16;
+  const height = Math.max(36, lines.length * lineHeight + 18);
+  return { width, height, lines };
+}
+
+/**
+ * Computes zoom and pan to fit the full mind map bounds inside the viewport with margin padding.
+ */
+export function computeFitViewport(
+  bounds: LayoutResult['bounds'],
+  viewportWidth: number,
+  viewportHeight: number,
+  margin = 56
+): { zoom: number; pan: { x: number; y: number } } {
+  const safeWidth = Math.max(120, viewportWidth);
+  const safeHeight = Math.max(120, viewportHeight);
+  const drawableWidth = Math.max(80, safeWidth - margin * 2);
+  const drawableHeight = Math.max(80, safeHeight - margin * 2);
+
+  const scaleX = drawableWidth / Math.max(bounds.width, 160);
+  const scaleY = drawableHeight / Math.max(bounds.height, 140);
+  const fitScale = Math.min(1.6, Math.max(0.25, Math.min(scaleX, scaleY)));
+
+  const centerX = bounds.minX + bounds.width / 2;
+  const centerY = bounds.minY + bounds.height / 2;
+
+  return {
+    zoom: fitScale,
+    pan: {
+      x: safeWidth / 2 - centerX * fitScale,
+      y: safeHeight / 2 - centerY * fitScale,
+    },
+  };
 }
 
 /**
@@ -66,12 +130,13 @@ export function computeMindMapLayout(
 
   // First pass: deep clone and assign measured sizes
   function cloneTree(node: MindMapNode, side: 'left' | 'right' = 'right'): ComputedNode {
-    const { width, height } = measureNode(node);
+    const { width, height, lines } = measureNode(node);
     const manual = manualPositions[node.id];
     return {
       ...node,
       width,
       height,
+      lines,
       side,
       x: manual ? manual.x : 0,
       y: manual ? manual.y : 0,

@@ -44,7 +44,8 @@ describe('Weather Service Privacy & Offline Hardening', () => {
     const result = await fetchWeather('celsius');
     expect(result.city).toBe('London');
     expect(result.temp).toBe(18);
-    expect(result.condition).toBe('Partly Cloudy ⛅');
+    expect(result.condition).toBe('Partly Cloudy');
+    expect(result.conditionType).toBe('partly-cloudy');
     expect(result.isOffline).toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
@@ -92,7 +93,8 @@ describe('Weather Service Privacy & Offline Hardening', () => {
     expect(result.isCachedOffline).toBe(false);
     expect(result.city).toBe('New York');
     expect(result.temp).toBe(20);
-    expect(result.condition).toBe('Clear ☀️');
+    expect(result.condition).toBe('Clear');
+    expect(result.conditionType).toBe('clear');
   });
 
   it('falls back to stale cache when network fails and prior cache is within 2 hours', async () => {

@@ -130,8 +130,16 @@ export const CommandPalette = () => {
       }
     };
 
+    const handleOpenEvent = () => {
+      setIsOpen(true);
+    };
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('aura:open-command-palette', handleOpenEvent);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('aura:open-command-palette', handleOpenEvent);
+    };
   }, []);
 
   useEffect(() => {
@@ -169,7 +177,9 @@ export const CommandPalette = () => {
   if (!isOpen) return null;
 
   return (
-    <div style={{
+    <div
+      className="command-palette-backdrop"
+      style={{
       position: 'fixed',
       top: 0, left: 0, right: 0, bottom: 0,
       background: 'rgba(0,0,0,0.4)',

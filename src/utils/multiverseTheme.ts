@@ -98,46 +98,46 @@ export const THEME_WORLDS: Record<ThemeWorldId, ThemeWorldConfig> = {
       accent: "'Space Grotesk', sans-serif",
     },
     shapes: {
-      radius: '14px',
-      radiusSm: '8px',
-      radiusLg: '20px',
+      radius: '10px',
+      radiusSm: '7px',
+      radiusLg: '14px',
     },
     linework: {
       borderWidth: '1px',
       borderStyle: 'solid',
-      borderColor: 'rgba(255, 255, 255, 0.12)',
+      borderColor: 'rgba(255, 255, 255, 0.09)',
     },
     depth: {
-      shadow: '0 8px 32px rgba(0, 0, 0, 0.35)',
-      shadowActive: '0 4px 16px rgba(0, 0, 0, 0.25)',
+      shadow: '0 1px 2px rgba(0, 0, 0, 0.32), 0 6px 20px rgba(0, 0, 0, 0.18)',
+      shadowActive: '0 2px 6px rgba(0, 0, 0, 0.28)',
     },
     surfaces: {
-      blur: '16px',
-      background: 'rgba(30, 41, 59, 0.72)',
+      blur: '12px',
+      background: '#15181f',
       textureClass: 'texture-cockpit',
     },
     density: {
       padding: 'standard',
-      gap: '16px',
+      gap: '14px',
     },
     motion: {
-      duration: '250ms',
+      duration: '180ms',
       timing: 'cubic-bezier(0.16, 1, 0.3, 1)',
     },
     feedback: {
-      transformHover: 'translateY(-2px)',
-      transformActive: 'translateY(0)',
+      transformHover: 'none',
+      transformActive: 'translateY(0.5px)',
     },
     telemetry: {
       style: 'hud-arc',
     },
     palette: {
-      bgGradient: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)',
-      panelBg: 'rgba(30, 41, 59, 0.72)',
+      bgGradient: '#0c0d10',
+      panelBg: '#15181f',
       accentPrimary: '#6366f1',
-      accentSecondary: '#ec4899',
-      textPrimary: '#f8fafc',
-      textSecondary: '#94a3b8',
+      accentSecondary: '#818cf8',
+      textPrimary: '#f3f4f6',
+      textSecondary: '#b4bcc8',
     },
   },
 
@@ -526,6 +526,357 @@ export const THEME_WORLDS: Record<ThemeWorldId, ThemeWorldConfig> = {
     },
   },
 };
+
+export interface ThemeModeSurfaceTokens {
+  surface0: string;
+  surface1: string;
+  surface2: string;
+  surface3: string;
+  sidebarBg: string;
+  titlebarBg: string;
+  inputBg: string;
+  drawerBg: string;
+  glassHover: string;
+  textPrimary: string;
+  textSecondary: string;
+  textMuted: string;
+  textOnAccent: string;
+  borderColor: string;
+  accentPrimary: string;
+  accentSecondary: string;
+}
+
+export const THEME_MODE_TOKENS: Record<ThemeWorldId, Record<'light' | 'dark', ThemeModeSurfaceTokens>> = {
+  'translucent-cockpit': {
+    light: {
+      surface0: '#f3f5f8',
+      surface1: '#ffffff',
+      surface2: '#f8fafc',
+      surface3: '#e2e8f0',
+      sidebarBg: '#f8fafc',
+      titlebarBg: '#ffffff',
+      inputBg: '#ffffff',
+      drawerBg: '#ffffff',
+      glassHover: '#e2e8f0',
+      textPrimary: '#0f172a',
+      textSecondary: '#475569',
+      textMuted: '#64748b',
+      textOnAccent: '#ffffff',
+      borderColor: '#7b8794',
+      accentPrimary: '#4f46e5',
+      accentSecondary: '#6366f1',
+    },
+    dark: {
+      surface0: '#0c0d10',
+      surface1: '#121419',
+      surface2: '#171a21',
+      surface3: '#20242e',
+      sidebarBg: '#121419',
+      titlebarBg: '#121419',
+      inputBg: '#0f1116',
+      drawerBg: '#12141a',
+      glassHover: '#1f232c',
+      textPrimary: '#f3f4f6',
+      textSecondary: '#b4bcc8',
+      textMuted: '#9ca3af',
+      textOnAccent: '#ffffff',
+      borderColor: '#6b7280',
+      accentPrimary: '#4f46e5',
+      accentSecondary: '#818cf8',
+    },
+  },
+  'cyber-cli': {
+    light: {
+      surface0: '#e9f9ef',
+      surface1: '#f5fff8',
+      surface2: '#dcfce7',
+      surface3: '#bbf7d0',
+      sidebarBg: '#ecfdf5',
+      titlebarBg: '#f5fff8',
+      inputBg: '#ffffff',
+      drawerBg: '#f5fff8',
+      glassHover: '#bbf7d0',
+      textPrimary: '#052e16',
+      textSecondary: '#14532d',
+      textMuted: '#166534',
+      textOnAccent: '#ffffff',
+      borderColor: '#15803d',
+      accentPrimary: '#15803d',
+      accentSecondary: '#166534',
+    },
+    dark: {
+      surface0: '#040b06',
+      surface1: '#07130b',
+      surface2: '#0b1d12',
+      surface3: '#102919',
+      sidebarBg: '#07130b',
+      titlebarBg: '#061009',
+      inputBg: '#050e08',
+      drawerBg: '#07130b',
+      glassHover: '#102919',
+      textPrimary: '#86efac',
+      textSecondary: '#4ade80',
+      textMuted: '#34d399',
+      textOnAccent: '#031006',
+      borderColor: '#22c55e',
+      accentPrimary: '#22c55e',
+      accentSecondary: '#16a34a',
+    },
+  },
+  'neo-brutalist': {
+    light: {
+      surface0: '#fef08a',
+      surface1: '#ffffff',
+      surface2: '#fef9c3',
+      surface3: '#fde047',
+      sidebarBg: '#fffbeb',
+      titlebarBg: '#fde047',
+      inputBg: '#ffffff',
+      drawerBg: '#fffbeb',
+      glassHover: '#fef08a',
+      textPrimary: '#0f172a',
+      textSecondary: '#334155',
+      textMuted: '#475569',
+      textOnAccent: '#0f172a',
+      borderColor: '#0f172a',
+      accentPrimary: '#f97316',
+      accentSecondary: '#ea580c',
+    },
+    dark: {
+      surface0: '#121215',
+      surface1: '#1a1a1f',
+      surface2: '#232329',
+      surface3: '#2e2e36',
+      sidebarBg: '#16161b',
+      titlebarBg: '#1a1a1f',
+      inputBg: '#121215',
+      drawerBg: '#1a1a1f',
+      glassHover: '#2e2e36',
+      textPrimary: '#fefce8',
+      textSecondary: '#fde047',
+      textMuted: '#d4d4d8',
+      textOnAccent: '#0f172a',
+      borderColor: '#facc15',
+      accentPrimary: '#f97316',
+      accentSecondary: '#facc15',
+    },
+  },
+  'editorial-broadsheet': {
+    light: {
+      surface0: '#f3ede0',
+      surface1: '#fbf8f2',
+      surface2: '#eee6d6',
+      surface3: '#e3d9c5',
+      sidebarBg: '#f6f1e6',
+      titlebarBg: '#fbf8f2',
+      inputBg: '#ffffff',
+      drawerBg: '#fbf8f2',
+      glassHover: '#e8dfce',
+      textPrimary: '#1c1917',
+      textSecondary: '#44403c',
+      textMuted: '#57534e',
+      textOnAccent: '#ffffff',
+      borderColor: '#78716c',
+      accentPrimary: '#9a3412',
+      accentSecondary: '#b45309',
+    },
+    dark: {
+      surface0: '#151210',
+      surface1: '#1e1a17',
+      surface2: '#27211d',
+      surface3: '#322b25',
+      sidebarBg: '#1a1613',
+      titlebarBg: '#1e1a17',
+      inputBg: '#151210',
+      drawerBg: '#1e1a17',
+      glassHover: '#322b25',
+      textPrimary: '#f5efe6',
+      textSecondary: '#d6cbbd',
+      textMuted: '#b8aa99',
+      textOnAccent: '#1c1108',
+      borderColor: '#8f8070',
+      accentPrimary: '#fb923c',
+      accentSecondary: '#fdba74',
+    },
+  },
+  'technical-blueprint': {
+    light: {
+      surface0: '#eff6ff',
+      surface1: '#ffffff',
+      surface2: '#e0f2fe',
+      surface3: '#bae6fd',
+      sidebarBg: '#f0f9ff',
+      titlebarBg: '#ffffff',
+      inputBg: '#ffffff',
+      drawerBg: '#ffffff',
+      glassHover: '#e0f2fe',
+      textPrimary: '#0c2440',
+      textSecondary: '#1e3a8a',
+      textMuted: '#335c85',
+      textOnAccent: '#ffffff',
+      borderColor: '#0284c7',
+      accentPrimary: '#0369a1',
+      accentSecondary: '#0284c7',
+    },
+    dark: {
+      surface0: '#071526',
+      surface1: '#0b1e36',
+      surface2: '#102847',
+      surface3: '#16355c',
+      sidebarBg: '#09192e',
+      titlebarBg: '#0b1e36',
+      inputBg: '#071526',
+      drawerBg: '#0b1e36',
+      glassHover: '#16355c',
+      textPrimary: '#f0f9ff',
+      textSecondary: '#bae6fd',
+      textMuted: '#7dd3fc',
+      textOnAccent: '#041526',
+      borderColor: '#0ea5e9',
+      accentPrimary: '#38bdf8',
+      accentSecondary: '#0284c7',
+    },
+  },
+  '8bit-arcade': {
+    light: {
+      surface0: '#8bac0f',
+      surface1: '#9bbc0f',
+      surface2: '#a8ca1c',
+      surface3: '#85a60d',
+      sidebarBg: '#91b30d',
+      titlebarBg: '#9bbc0f',
+      inputBg: '#b3d42a',
+      drawerBg: '#9bbc0f',
+      glassHover: '#a8ca1c',
+      textPrimary: '#0a290a',
+      textSecondary: '#103b10',
+      textMuted: '#164616',
+      textOnAccent: '#9bbc0f',
+      borderColor: '#0a290a',
+      accentPrimary: '#0f380f',
+      accentSecondary: '#306230',
+    },
+    dark: {
+      surface0: '#082008',
+      surface1: '#0f380f',
+      surface2: '#134013',
+      surface3: '#184b18',
+      sidebarBg: '#0c2f0c',
+      titlebarBg: '#0f380f',
+      inputBg: '#092209',
+      drawerBg: '#0f380f',
+      glassHover: '#184b18',
+      textPrimary: '#b2d426',
+      textSecondary: '#9bbc0f',
+      textMuted: '#84cc16',
+      textOnAccent: '#0f380f',
+      borderColor: '#9bbc0f',
+      accentPrimary: '#9bbc0f',
+      accentSecondary: '#84cc16',
+    },
+  },
+  'obsidian-monolith': {
+    light: {
+      surface0: '#f4f4f5',
+      surface1: '#ffffff',
+      surface2: '#f8fafc',
+      surface3: '#e4e4e7',
+      sidebarBg: '#fafafa',
+      titlebarBg: '#ffffff',
+      inputBg: '#ffffff',
+      drawerBg: '#ffffff',
+      glassHover: '#e4e4e7',
+      textPrimary: '#09090b',
+      textSecondary: '#52525b',
+      textMuted: '#63636e',
+      textOnAccent: '#ffffff',
+      borderColor: '#71717a',
+      accentPrimary: '#7e22ce',
+      accentSecondary: '#9333ea',
+    },
+    dark: {
+      surface0: '#050507',
+      surface1: '#0b0b0f',
+      surface2: '#121218',
+      surface3: '#1c1c24',
+      sidebarBg: '#09090d',
+      titlebarBg: '#0b0b0f',
+      inputBg: '#07070a',
+      drawerBg: '#0b0b0f',
+      glassHover: '#1c1c24',
+      textPrimary: '#f4f4f5',
+      textSecondary: '#b4b4bd',
+      textMuted: '#9898a3',
+      textOnAccent: '#ffffff',
+      borderColor: '#6b6b76',
+      accentPrimary: '#9333ea',
+      accentSecondary: '#c084fc',
+    },
+  },
+  'zen-botanical': {
+    light: {
+      surface0: '#edf2ec',
+      surface1: '#f7faf6',
+      surface2: '#e3ece1',
+      surface3: '#d3e0d0',
+      sidebarBg: '#f1f5f0',
+      titlebarBg: '#f7faf6',
+      inputBg: '#ffffff',
+      drawerBg: '#f7faf6',
+      glassHover: '#d3e0d0',
+      textPrimary: '#1b2a1e',
+      textSecondary: '#3b5240',
+      textMuted: '#4c6652',
+      textOnAccent: '#ffffff',
+      borderColor: '#647f69',
+      accentPrimary: '#2d6a4f',
+      accentSecondary: '#40916c',
+    },
+    dark: {
+      surface0: '#141b15',
+      surface1: '#1b251c',
+      surface2: '#232f24',
+      surface3: '#2e3d30',
+      sidebarBg: '#172018',
+      titlebarBg: '#1b251c',
+      inputBg: '#131a14',
+      drawerBg: '#1b251c',
+      glassHover: '#2e3d30',
+      textPrimary: '#edf2f4',
+      textSecondary: '#bdd0bf',
+      textMuted: '#a2baa5',
+      textOnAccent: '#091a0e',
+      borderColor: '#698a6d',
+      accentPrimary: '#52b788',
+      accentSecondary: '#74c69d',
+    },
+  },
+};
+
+export function getThemeSurfaceTokens(
+  theme: AppTheme | string | undefined | null,
+  mode: 'light' | 'dark' | 'auto' | undefined | null
+): ThemeModeSurfaceTokens {
+  const world = getThemeWorld(theme);
+  const resolvedMode: 'light' | 'dark' = mode === 'light' ? 'light' : 'dark';
+  return THEME_MODE_TOKENS[world.id][resolvedMode];
+}
+
+export function computeAccessibleTextOnColor(hexColor: string): '#0f172a' | '#ffffff' {
+  const clean = hexColor.trim().replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#ffffff';
+  const toLinear = (channel: number) => {
+    const s = channel / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const r = toLinear(parseInt(clean.slice(0, 2), 16));
+  const g = toLinear(parseInt(clean.slice(2, 4), 16));
+  const b = toLinear(parseInt(clean.slice(4, 6), 16));
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const contrastWithWhite = 1.05 / (lum + 0.05);
+  const contrastWithDark = (lum + 0.05) / (0.008 + 0.05);
+  return contrastWithWhite >= contrastWithDark ? '#ffffff' : '#0f172a';
+}
 
 export const LEGACY_THEME_MAP: Record<string, ThemeWorldId> = {
   glass: 'translucent-cockpit',

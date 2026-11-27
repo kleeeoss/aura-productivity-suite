@@ -6,6 +6,17 @@ import { useSyncStore } from '../store/useSyncStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { ToastProvider } from '../contexts/ToastContext';
 
+async function openSyncSettingsTab(container: HTMLElement) {
+  const navBtn = Array.from(container.querySelectorAll('nav button')).find((b) =>
+    b.textContent?.includes('Sync & Backups')
+  ) as HTMLButtonElement | undefined;
+  if (navBtn) {
+    await act(async () => {
+      navBtn.click();
+    });
+  }
+}
+
 describe('Settings Synchronization Cockpit & Google OAuth Flow', () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -13,6 +24,7 @@ describe('Settings Synchronization Cockpit & Google OAuth Flow', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    window.innerWidth = 1280;
     useSettingsStore.setState({
       customClientId: '',
       pauseLargeAttachmentsOnMetered: false,
@@ -53,6 +65,7 @@ describe('Settings Synchronization Cockpit & Google OAuth Flow', () => {
         </ToastProvider>
       );
     });
+    await openSyncSettingsTab(container);
 
     expect(container.textContent).toContain('Connect Google Drive');
     expect(container.textContent).toContain('Sign in with Google');
@@ -72,6 +85,7 @@ describe('Settings Synchronization Cockpit & Google OAuth Flow', () => {
         </ToastProvider>
       );
     });
+    await openSyncSettingsTab(container);
 
     expect(container.textContent).toContain('Waiting for Google Authorization...');
     expect(container.textContent).toContain('Re-open Sign-In Page');
@@ -96,6 +110,7 @@ describe('Settings Synchronization Cockpit & Google OAuth Flow', () => {
         </ToastProvider>
       );
     });
+    await openSyncSettingsTab(container);
 
     expect(container.textContent).toContain('Jane Doe');
     expect(container.textContent).toContain('user@example.com');
@@ -117,6 +132,7 @@ describe('Settings Synchronization Cockpit & Google OAuth Flow', () => {
         </ToastProvider>
       );
     });
+    await openSyncSettingsTab(container);
 
     expect(container.textContent).toContain('OAuth error: invalid_client credentials');
   });
@@ -129,6 +145,7 @@ describe('Settings Synchronization Cockpit & Google OAuth Flow', () => {
         </ToastProvider>
       );
     });
+    await openSyncSettingsTab(container);
 
     expect(container.textContent).not.toContain('How to create your free Google Cloud OAuth 2.0 Client ID:');
 
@@ -154,6 +171,7 @@ describe('Settings Synchronization Cockpit & Google OAuth Flow', () => {
         </ToastProvider>
       );
     });
+    await openSyncSettingsTab(container);
 
     const manualToggleBtn = Array.from(container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Enter authorization code or URL manually')
@@ -184,8 +202,8 @@ describe('Settings Synchronization Cockpit & Google OAuth Flow', () => {
         </ToastProvider>
       );
     });
+    await openSyncSettingsTab(container);
 
-    // Locate Google Drive (PKCE) tab button
     const driveTabBtn = Array.from(container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Google Drive (PKCE)')
     );
@@ -195,7 +213,6 @@ describe('Settings Synchronization Cockpit & Google OAuth Flow', () => {
       driveTabBtn?.click();
     });
 
-    // Mode is updated to google-drive, but isAuthorizing remains false (not stuck at Connecting...)
     expect(useSyncStore.getState().mode).toBe('google-drive');
     expect(useSyncStore.getState().isAuthorizing).toBe(false);
     expect(container.textContent).toContain('Sign in with Google');

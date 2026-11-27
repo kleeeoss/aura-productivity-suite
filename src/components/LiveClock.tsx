@@ -9,9 +9,16 @@ const LiveClock = () => {
   }, []);
 
   return (
-    <div style={{ fontSize: '1.2rem', color: 'var(--text-secondary)' }}>
+    <span
+      className="tabular-nums"
+      style={{
+        fontSize: '0.88rem',
+        fontFamily: 'var(--font-mono)',
+        color: 'var(--text-secondary)',
+      }}
+    >
       {time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-    </div>
+    </span>
   );
 };
 

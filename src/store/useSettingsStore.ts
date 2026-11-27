@@ -83,23 +83,69 @@ export const DEFAULT_FOCUS_SPACES: FocusSpace[] = [
 ];
 
 export type DashboardWidgetId = 'clock' | 'weather' | 'score' | 'habits' | 'tasks' | 'activity' | 'quote';
+export type WidgetColSpan = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+export type WidgetRowSpan = 1 | 2;
 
 export interface DashboardWidgetConfig {
   id: DashboardWidgetId;
   label: string;
   visible: boolean;
   order: number;
+  colSpan?: WidgetColSpan;
+  rowSpan?: WidgetRowSpan;
+}
+
+export const WIDGET_DEFAULT_SPANS: Record<DashboardWidgetId, { colSpan: WidgetColSpan; rowSpan: WidgetRowSpan }> = {
+  clock: { colSpan: 12, rowSpan: 1 },
+  weather: { colSpan: 12, rowSpan: 1 },
+  score: { colSpan: 8, rowSpan: 1 },
+  habits: { colSpan: 4, rowSpan: 1 },
+  tasks: { colSpan: 8, rowSpan: 1 },
+  activity: { colSpan: 4, rowSpan: 1 },
+  quote: { colSpan: 12, rowSpan: 1 },
+};
+
+export function clampWidgetColSpan(span: number | undefined): WidgetColSpan {
+  if (typeof span !== 'number' || !Number.isFinite(span)) return 6;
+  const rounded = Math.round(span);
+  if (rounded < 3) return 3;
+  if (rounded > 12) return 12;
+  return rounded as WidgetColSpan;
+}
+
+export function clampWidgetRowSpan(span: number | undefined): WidgetRowSpan {
+  if (typeof span !== 'number' || !Number.isFinite(span)) return 1;
+  return span >= 1.5 ? 2 : 1;
 }
 
 export const DEFAULT_DASHBOARD_WIDGETS: DashboardWidgetConfig[] = [
-  { id: 'clock', label: 'Greeting & Live Clock', visible: true, order: 0 },
-  { id: 'weather', label: 'Weather Information', visible: true, order: 1 },
-  { id: 'score', label: 'Productivity Score', visible: true, order: 2 },
-  { id: 'habits', label: 'Quick Habit Tracker', visible: true, order: 3 },
-  { id: 'tasks', label: 'Prioritized Tasks', visible: true, order: 4 },
-  { id: 'activity', label: 'Recent Activity Feed', visible: true, order: 5 },
-  { id: 'quote', label: 'Daily Inspiration Quote', visible: true, order: 6 },
+  { id: 'clock', label: 'Greeting & Live Clock', visible: true, order: 0, colSpan: 12, rowSpan: 1 },
+  { id: 'score', label: 'Productivity Score', visible: true, order: 1, colSpan: 8, rowSpan: 1 },
+  { id: 'habits', label: 'Quick Habit Tracker', visible: true, order: 2, colSpan: 4, rowSpan: 1 },
+  { id: 'tasks', label: 'Prioritized Tasks', visible: true, order: 3, colSpan: 8, rowSpan: 1 },
+  { id: 'activity', label: 'Recent Activity Feed', visible: true, order: 4, colSpan: 4, rowSpan: 1 },
+  { id: 'weather', label: 'Weather Information', visible: true, order: 5, colSpan: 12, rowSpan: 1 },
+  { id: 'quote', label: 'Daily Inspiration Quote', visible: true, order: 6, colSpan: 12, rowSpan: 1 },
 ];
+
+function normalizeDashboardWidgets(rawWidgets: unknown): DashboardWidgetConfig[] {
+  const list = Array.isArray(rawWidgets) ? (rawWidgets as DashboardWidgetConfig[]) : [];
+  const seen = new Set(list.map((w) => w.id));
+  const normalized: DashboardWidgetConfig[] = list.map((w) => {
+    const fallback = WIDGET_DEFAULT_SPANS[w.id] ?? { colSpan: 6 as WidgetColSpan, rowSpan: 1 as WidgetRowSpan };
+    return {
+      ...w,
+      colSpan: w.colSpan !== undefined ? clampWidgetColSpan(w.colSpan) : fallback.colSpan,
+      rowSpan: w.rowSpan !== undefined ? clampWidgetRowSpan(w.rowSpan) : fallback.rowSpan,
+    };
+  });
+  for (const def of DEFAULT_DASHBOARD_WIDGETS) {
+    if (!seen.has(def.id)) {
+      normalized.push({ ...def });
+    }
+  }
+  return normalized;
+}
 
 interface SettingsState {
   theme: AppTheme;
@@ -123,9 +169,13 @@ interface SettingsState {
 
   // Modular Dashboard
   dashboardWidgets: DashboardWidgetConfig[];
+  savedCustomDashboardWidgets: DashboardWidgetConfig[] | null;
   toggleWidgetVisibility: (id: DashboardWidgetId) => void;
   moveWidgetOrder: (id: DashboardWidgetId, direction: 'up' | 'down') => void;
   reorderWidgets: (activeId: DashboardWidgetId, overId: DashboardWidgetId) => void;
+  resizeWidget: (id: DashboardWidgetId, colSpan?: number, rowSpan?: number) => void;
+  saveCustomDashboardPreset: () => void;
+  applyCustomDashboardPreset: () => void;
   resetDashboardWidgets: () => void;
 
   setTheme: (theme: AppTheme) => void;
@@ -174,6 +224,7 @@ export const useSettingsStore = create<SettingsState>()(
       activeSpaceId: 'deep-code',
 
       dashboardWidgets: DEFAULT_DASHBOARD_WIDGETS,
+      savedCustomDashboardWidgets: null,
 
       toggleWidgetVisibility: (id) =>
         set((state) => ({
@@ -211,6 +262,34 @@ export const useSettingsStore = create<SettingsState>()(
 
           const updated = reordered.map((w, idx) => ({ ...w, order: idx }));
           return { dashboardWidgets: updated };
+        }),
+
+      resizeWidget: (id, colSpan, rowSpan) =>
+        set((state) => ({
+          dashboardWidgets: state.dashboardWidgets.map((w) => {
+            if (w.id !== id) return w;
+            const fallback = WIDGET_DEFAULT_SPANS[w.id] ?? { colSpan: 6 as WidgetColSpan, rowSpan: 1 as WidgetRowSpan };
+            return {
+              ...w,
+              colSpan: colSpan !== undefined ? clampWidgetColSpan(colSpan) : (w.colSpan ?? fallback.colSpan),
+              rowSpan: rowSpan !== undefined ? clampWidgetRowSpan(rowSpan) : (w.rowSpan ?? fallback.rowSpan),
+            };
+          }),
+        })),
+
+      saveCustomDashboardPreset: () =>
+        set((state) => ({
+          savedCustomDashboardWidgets: normalizeDashboardWidgets(state.dashboardWidgets).map((w) => ({ ...w })),
+        })),
+
+      applyCustomDashboardPreset: () =>
+        set((state) => {
+          if (!state.savedCustomDashboardWidgets || state.savedCustomDashboardWidgets.length === 0) {
+            return state;
+          }
+          return {
+            dashboardWidgets: normalizeDashboardWidgets(state.savedCustomDashboardWidgets).map((w) => ({ ...w })),
+          };
         }),
 
       resetDashboardWidgets: () =>
@@ -315,13 +394,10 @@ export const useSettingsStore = create<SettingsState>()(
           ...savedSpaces.filter((s: FocusSpace) => !builtInIds.has(s.id)),
         ];
 
-        // Ensure default widgets are present
-        const savedWidgets = persistedState?.dashboardWidgets || [];
-        const savedWidgetIds = new Set(savedWidgets.map((w: any) => w.id));
-        const mergedWidgets = [
-          ...savedWidgets,
-          ...DEFAULT_DASHBOARD_WIDGETS.filter((w) => !savedWidgetIds.has(w.id)),
-        ];
+        const mergedWidgets = normalizeDashboardWidgets(persistedState?.dashboardWidgets);
+        const mergedSavedCustom = persistedState?.savedCustomDashboardWidgets
+          ? normalizeDashboardWidgets(persistedState.savedCustomDashboardWidgets)
+          : null;
 
         // Migrate font if user hasn't explicitly set a custom font override
         const resolvedFont = persistedState?.font === 'inter' && !persistedState?._customFontSet
@@ -338,6 +414,7 @@ export const useSettingsStore = create<SettingsState>()(
           font: resolvedFont,
           focusSpaces: mergedSpaces,
           dashboardWidgets: mergedWidgets,
+          savedCustomDashboardWidgets: mergedSavedCustom,
           _hasHydrated: true,
         };
       },

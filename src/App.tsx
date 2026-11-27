@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import { Sidebar } from './components/Sidebar';
+import { Titlebar } from './components/Titlebar';
 import { CommandPalette } from './components/CommandPalette';
 import { MiniPlayer } from './components/MiniPlayer';
 import { useAppStore } from './store/useAppStore';
 import { useSettingsStore } from './store/useSettingsStore';
 import { useTimer } from './hooks/useTimer';
 import { AnimatePresence, motion } from 'framer-motion';
-import { getThemeWorld } from './utils/multiverseTheme';
+import { getThemeWorld, getThemeSurfaceTokens, computeAccessibleTextOnColor, THEME_MODE_TOKENS } from './utils/multiverseTheme';
 
 import Dashboard from './views/Dashboard';
 import Focus from './views/Focus';
@@ -18,7 +19,6 @@ import Statistics from './views/Statistics';
 import Settings from './views/Settings';
 
 import { MobileNavBar } from './components/MobileNavBar';
-import { SyncStatusBadge } from './components/SyncStatusBadge';
 import { useSyncStore } from './store/useSyncStore';
 import { useNoteStore } from './store/useNoteStore';
 import { bootstrapAppPersistence, usePersistenceBootState } from './storage/bootstrap';
@@ -114,23 +114,36 @@ function App() {
     }
 
     const activeWorld = getThemeWorld(theme);
-    const activeAccent = accentColor || activeWorld.palette.accentPrimary;
+    const resolvedMode: 'light' | 'dark' = mode === 'light' ? 'light' : 'dark';
+    const modeTokens = getThemeSurfaceTokens(theme, resolvedMode);
+    const lightDefaultAccent = THEME_MODE_TOKENS[activeWorld.id].light.accentPrimary.toLowerCase();
+    const darkDefaultAccent = THEME_MODE_TOKENS[activeWorld.id].dark.accentPrimary.toLowerCase();
+    const legacyDefaultAccent = activeWorld.palette.accentPrimary.toLowerCase();
+    const normalizedAccent = accentColor?.toLowerCase();
+    const isUsingThemeDefault =
+      !normalizedAccent ||
+      normalizedAccent === lightDefaultAccent ||
+      normalizedAccent === darkDefaultAccent ||
+      normalizedAccent === legacyDefaultAccent;
+
+    const activeAccent = isUsingThemeDefault ? modeTokens.accentPrimary : accentColor;
+    const textOnAccent = isUsingThemeDefault
+      ? modeTokens.textOnAccent
+      : computeAccessibleTextOnColor(activeAccent);
+
     document.documentElement.style.setProperty('--accent-primary', activeAccent);
-    document.documentElement.style.setProperty(
-      '--accent-gradient',
-      `linear-gradient(135deg, ${activeAccent}, ${activeWorld.palette.accentSecondary})`
-    );
-    
-    // Apply UI Scaling
-    const scale = uiScale / 100;
+    document.documentElement.style.setProperty('--accent-gradient', activeAccent);
+    document.documentElement.style.setProperty('--text-on-accent', textOnAccent);
+
+    // Clear any legacy root element scaling
     const rootElement = document.getElementById('root');
     if (rootElement) {
-      rootElement.style.transform = `scale(${scale})`;
-      rootElement.style.transformOrigin = 'top left';
-      rootElement.style.width = `${100 / scale}%`;
-      rootElement.style.height = `${100 / scale}%`;
-      rootElement.style.position = 'absolute';
-      rootElement.style.overflow = 'hidden';
+      rootElement.style.transform = '';
+      rootElement.style.transformOrigin = '';
+      rootElement.style.width = '';
+      rootElement.style.height = '';
+      rootElement.style.position = '';
+      rootElement.style.overflow = '';
     }
     // Accessibility: Animations & Motion
     if (disableAnimations) {
@@ -211,49 +224,41 @@ function App() {
   };
 
   const activeWorld = getThemeWorld(theme);
-  const showBgShapes = activeWorld.id === 'translucent-cockpit' || activeWorld.id === 'zen-botanical';
+  const scale = uiScale / 100;
 
   return (
-    <div 
-      className={`${isFocusModeActive ? 'focus-mode-active' : ''} ${activeWorld.surfaces.textureClass}`} 
-      style={{ width: '100%', height: '100%', display: 'flex', position: 'relative' }}
-    >
-      {showBgShapes && (
-        <>
-          <div className="bg-shape bg-shape-1" />
-          <div className="bg-shape bg-shape-2" />
-        </>
-      )}
-      
-      <Sidebar />
-      <div className="main-content">
+    <div className="aura-app-frame">
+      <Titlebar />
+      <div className="aura-workspace-viewport">
         <div
-          className="app-header-sync"
+          className={`aura-scaled-workspace ${isFocusModeActive ? 'focus-mode-active' : ''} ${activeWorld.surfaces.textureClass}`}
           style={{
-            position: 'absolute',
-            top: '20px',
-            right: '24px',
-            zIndex: 40,
+            transform: `scale(${scale})`,
+            transformOrigin: 'top left',
+            width: `${100 / scale}%`,
+            height: `${100 / scale}%`,
           }}
         >
-          <SyncStatusBadge />
+          <Sidebar />
+          <div className="main-content">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.18, ease: 'easeOut' }}
+                style={{ height: '100%' }}
+              >
+                {renderTab()}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+          <CommandPalette />
+          <MiniPlayer />
+          <MobileNavBar />
         </div>
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, y: -10, filter: 'blur(4px)' }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
-            style={{ height: '100%' }}
-          >
-            {renderTab()}
-          </motion.div>
-        </AnimatePresence>
       </div>
-      <CommandPalette />
-      <MiniPlayer />
-      <MobileNavBar />
     </div>
   );
 }

@@ -1,10 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { audioEngine } from '../utils/audioEngine';
 
-export const AudioVisualizer = () => {
+interface AudioVisualizerProps {
+  active?: boolean;
+}
+
+export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({ active = false }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    if (!active) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -15,13 +20,11 @@ export const AudioVisualizer = () => {
 
     const draw = () => {
       animationId = requestAnimationFrame(draw);
-      
+
       const width = canvas.width;
       const height = canvas.height;
-      
-      // Clear canvas
       ctx.clearRect(0, 0, width, height);
-      
+
       const analyser = audioEngine.analyser;
       if (!analyser) return;
 
@@ -29,23 +32,26 @@ export const AudioVisualizer = () => {
       const dataArray = new Uint8Array(bufferLength);
       analyser.getByteTimeDomainData(dataArray);
 
+      const computedAccent = getComputedStyle(document.documentElement)
+        .getPropertyValue('--accent-primary')
+        .trim() || '#4f46e5';
+
       ctx.lineWidth = 2;
-      ctx.strokeStyle = 'var(--accent-primary)';
+      ctx.strokeStyle = computedAccent;
       ctx.beginPath();
 
-      const sliceWidth = width * 1.0 / bufferLength;
+      const sliceWidth = width / bufferLength;
       let x = 0;
 
       for (let i = 0; i < bufferLength; i++) {
         const v = dataArray[i] / 128.0;
-        const y = v * height / 2;
+        const y = (v * height) / 2;
 
         if (i === 0) {
           ctx.moveTo(x, y);
         } else {
           ctx.lineTo(x, y);
         }
-
         x += sliceWidth;
       }
 
@@ -58,14 +64,18 @@ export const AudioVisualizer = () => {
     return () => {
       cancelAnimationFrame(animationId);
     };
-  }, []);
+  }, [active]);
+
+  if (!active) {
+    return null;
+  }
 
   return (
-    <canvas 
-      ref={canvasRef} 
-      width={600} 
-      height={100} 
-      style={{ width: '100%', maxWidth: '600px', height: '100px', opacity: 0.8 }}
+    <canvas
+      ref={canvasRef}
+      width={600}
+      height={72}
+      style={{ width: '100%', maxWidth: '520px', height: '72px', opacity: 0.85 }}
     />
   );
 };

@@ -1,6 +1,17 @@
+export type WeatherConditionType =
+  | 'clear'
+  | 'partly-cloudy'
+  | 'fog'
+  | 'rain'
+  | 'snow'
+  | 'showers'
+  | 'thunderstorm'
+  | 'unknown';
+
 export interface WeatherData {
   temp: number;
   condition: string;
+  conditionType?: WeatherConditionType;
   city: string;
   feelsLike?: number;
   humidity?: number;
@@ -31,15 +42,17 @@ export const getCachedWeather = (unit: 'celsius' | 'fahrenheit'): CachedWeatherE
   return weatherCache.get(unit) || null;
 };
 
-const getWeatherCodeString = (code: number) => {
-  if (code === 0) return 'Clear ☀️';
-  if (code >= 1 && code <= 3) return 'Partly Cloudy ⛅';
-  if (code >= 45 && code <= 48) return 'Fog 🌫️';
-  if (code >= 51 && code <= 67) return 'Rain 🌧️';
-  if (code >= 71 && code <= 77) return 'Snow ❄️';
-  if (code >= 80 && code <= 82) return 'Showers ☔';
-  if (code >= 95 && code <= 99) return 'Thunderstorm ⛈️';
-  return 'Unknown';
+const resolveWeatherCondition = (
+  code: number
+): { label: string; type: WeatherConditionType } => {
+  if (code === 0) return { label: 'Clear', type: 'clear' };
+  if (code >= 1 && code <= 3) return { label: 'Partly Cloudy', type: 'partly-cloudy' };
+  if (code >= 45 && code <= 48) return { label: 'Fog', type: 'fog' };
+  if (code >= 51 && code <= 67) return { label: 'Rain', type: 'rain' };
+  if (code >= 71 && code <= 77) return { label: 'Snow', type: 'snow' };
+  if (code >= 80 && code <= 82) return { label: 'Showers', type: 'showers' };
+  if (code >= 95 && code <= 99) return { label: 'Thunderstorm', type: 'thunderstorm' };
+  return { label: 'Unknown', type: 'unknown' };
 };
 
 export const fetchWeather = async (tempUnit: 'celsius' | 'fahrenheit'): Promise<WeatherData> => {
@@ -59,7 +72,6 @@ export const fetchWeather = async (tempUnit: 'celsius' | 'fahrenheit'): Promise<
     let longitude = -74.0060;
     let city = 'New York';
 
-    // Try to get IP-based location with timeout
     try {
       const geoRes = await fetch('https://get.geojs.io/v1/ip/geo.json', { signal: controller.signal });
       if (geoRes.ok) {
@@ -91,6 +103,7 @@ export const fetchWeather = async (tempUnit: 'celsius' | 'fahrenheit'): Promise<
     const humidity = current.relative_humidity_2m;
     const windSpeed = current.wind_speed_10m;
     const conditionCode = current.weather_code;
+    const resolved = resolveWeatherCondition(conditionCode);
 
     let sunrise = '';
     let sunset = '';
@@ -108,25 +121,22 @@ export const fetchWeather = async (tempUnit: 'celsius' | 'fahrenheit'): Promise<
       windSpeed,
       sunrise,
       sunset,
-      condition: getWeatherCodeString(conditionCode),
+      condition: resolved.label,
+      conditionType: resolved.type,
       city,
       isOffline: false,
       isCachedOffline: false,
     };
 
-    // Update in-memory session cache
     weatherCache.set(tempUnit, { data: freshData, timestamp: Date.now(), unit: tempUnit });
     return freshData;
   } catch {
     clearTimeout(timeoutId);
 
-    // Silent offline fallback:
-    // 1. If we have cached data within the 2-hour offline limit, use it
     if (cached && now - cached.timestamp <= MAX_OFFLINE_CACHE_MS) {
       return { ...cached.data, isOffline: true, isCachedOffline: true };
     }
 
-    // 2. Otherwise return a silent offline default with zero latency and zero exceptions
     return {
       temp: tempUnit === 'celsius' ? 20 : 68,
       feelsLike: tempUnit === 'celsius' ? 20 : 68,
@@ -134,7 +144,8 @@ export const fetchWeather = async (tempUnit: 'celsius' | 'fahrenheit'): Promise<
       windSpeed: 0,
       sunrise: '06:00 AM',
       sunset: '08:00 PM',
-      condition: 'Clear ☀️',
+      condition: 'Clear',
+      conditionType: 'clear',
       city: 'New York',
       isOffline: true,
       isCachedOffline: false,

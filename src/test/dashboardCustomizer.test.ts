@@ -1,5 +1,9 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { useSettingsStore, DEFAULT_DASHBOARD_WIDGETS } from '../store/useSettingsStore';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { useSettingsStore, DEFAULT_DASHBOARD_WIDGETS, clampWidgetColSpan, clampWidgetRowSpan } from '../store/useSettingsStore';
+import Dashboard from '../views/Dashboard';
+import { ToastProvider } from '../contexts/ToastContext';
 
 describe('Dashboard Customization System', () => {
   beforeEach(() => {
@@ -123,5 +127,121 @@ describe('Dashboard Customization System', () => {
 
     expect(DEFAULT_DASHBOARD_WIDGETS).toEqual(defaultCopy);
     expect(useSettingsStore.getState().dashboardWidgets).toEqual(defaultCopy);
+  });
+
+  it('resizes widget colSpan and rowSpan across custom 3-12 columns without forcing S/M/L/Full presets', () => {
+    expect(clampWidgetColSpan(2)).toBe(3);
+    expect(clampWidgetColSpan(3)).toBe(3);
+    expect(clampWidgetColSpan(5)).toBe(5);
+    expect(clampWidgetColSpan(7)).toBe(7);
+    expect(clampWidgetColSpan(10)).toBe(10);
+    expect(clampWidgetColSpan(15)).toBe(12);
+    expect(clampWidgetRowSpan(0)).toBe(1);
+    expect(clampWidgetRowSpan(5)).toBe(2);
+
+    useSettingsStore.getState().resizeWidget('weather', 5, 1);
+    const customWeather = useSettingsStore.getState().dashboardWidgets.find((w) => w.id === 'weather');
+    expect(customWeather?.colSpan).toBe(5);
+    expect(customWeather?.rowSpan).toBe(1);
+
+    useSettingsStore.getState().resizeWidget('tasks', 12, 2);
+    const updated = useSettingsStore.getState().dashboardWidgets.find((w) => w.id === 'tasks');
+    expect(updated?.colSpan).toBe(12);
+    expect(updated?.rowSpan).toBe(2);
+
+    useSettingsStore.getState().resetDashboardWidgets();
+    const afterReset = useSettingsStore.getState().dashboardWidgets.find((w) => w.id === 'tasks');
+    expect(afterReset?.colSpan).toBe(8);
+    expect(afterReset?.rowSpan).toBe(1);
+  });
+
+  it('persists custom dragged spans through storage merge and supports saving/restoring a custom preset', () => {
+    const persistOptions = (useSettingsStore as unknown as { persist: { getOptions: () => { merge: (p: any, c: any) => any } } }).persist.getOptions();
+    const merged = persistOptions.merge(
+      {
+        dashboardWidgets: [
+          { id: 'weather', label: 'Weather Information', visible: true, order: 0, colSpan: 5, rowSpan: 1 },
+          { id: 'tasks', label: 'Prioritized Tasks', visible: true, order: 1 },
+          { id: 'habits', label: 'Quick Habit Tracker', visible: true, order: 2 },
+        ],
+      },
+      useSettingsStore.getState()
+    );
+
+    const weatherW = merged.dashboardWidgets.find((w: any) => w.id === 'weather');
+    const tasksW = merged.dashboardWidgets.find((w: any) => w.id === 'tasks');
+    const habitsW = merged.dashboardWidgets.find((w: any) => w.id === 'habits');
+    expect(weatherW.colSpan).toBe(5);
+    expect(tasksW.colSpan).toBe(8);
+    expect(tasksW.rowSpan).toBe(1);
+    expect(habitsW.colSpan).toBe(4);
+    expect(habitsW.rowSpan).toBe(1);
+
+    // Save current layout as a custom preset, reset to default, and restore custom preset
+    useSettingsStore.getState().resizeWidget('weather', 5, 1);
+    useSettingsStore.getState().reorderWidgets('weather', 'score');
+    useSettingsStore.getState().saveCustomDashboardPreset();
+
+    useSettingsStore.getState().resetDashboardWidgets();
+    expect(useSettingsStore.getState().dashboardWidgets.find((w) => w.id === 'weather')?.colSpan).toBe(12);
+
+    useSettingsStore.getState().applyCustomDashboardPreset();
+    const restoredWeather = useSettingsStore.getState().dashboardWidgets.find((w) => w.id === 'weather');
+    expect(restoredWeather?.colSpan).toBe(5);
+    expect(useSettingsStore.getState().savedCustomDashboardWidgets).not.toBeNull();
+  });
+
+  it('keeps Calendar and Weather side-by-side at compact 5-col desktop width instead of stacking below Calendar', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    useSettingsStore.getState().resizeWidget('weather', 5, 1);
+    window.innerWidth = 1280;
+
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+    const root = createRoot(div);
+
+    try {
+      await act(async () => {
+        root.render(
+          React.createElement(ToastProvider, null, React.createElement(Dashboard))
+        );
+      });
+
+      const weatherGrid = div.querySelector('[data-testid="weather-widget-grid"]') as HTMLElement;
+      expect(weatherGrid).not.toBeNull();
+      // Must NOT collapse to single-column stacking at compact 5-col desktop size
+      expect(weatherGrid.style.gridTemplateColumns).not.toBe('1fr');
+    } finally {
+      act(() => root.unmount());
+      div.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps saved desktop colSpan/rowSpan untouched when Dashboard renders in mobile viewport', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    useSettingsStore.getState().resizeWidget('score', 12, 2);
+    window.innerWidth = 390;
+
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+    const root = createRoot(div);
+
+    try {
+      await act(async () => {
+        root.render(
+          React.createElement(ToastProvider, null, React.createElement(Dashboard))
+        );
+      });
+
+      const scoreWidget = useSettingsStore.getState().dashboardWidgets.find((w) => w.id === 'score');
+      expect(scoreWidget?.colSpan).toBe(12);
+      expect(scoreWidget?.rowSpan).toBe(2);
+    } finally {
+      act(() => root.unmount());
+      div.remove();
+      vi.unstubAllGlobals();
+      window.innerWidth = 1280;
+    }
   });
 });

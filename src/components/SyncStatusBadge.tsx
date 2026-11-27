@@ -71,10 +71,12 @@ const statusMap: Record<SyncStatus, StatusVisual> = {
   },
 };
 
-export const SyncStatusBadge: React.FC<{ className?: string; style?: React.CSSProperties }> = ({
-  className,
-  style,
-}) => {
+export const SyncStatusBadge: React.FC<{
+  className?: string;
+  style?: React.CSSProperties;
+  compact?: boolean;
+  iconOnly?: boolean;
+}> = ({ className, style, compact = false, iconOnly = false }) => {
   const { status, mode, conflicts, lastSyncedAt, syncNow } = useSyncStore();
   const { setActiveTab } = useAppStore();
 
@@ -109,28 +111,29 @@ export const SyncStatusBadge: React.FC<{ className?: string; style?: React.CSSPr
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: '6px',
-        padding: '6px 12px',
-        minHeight: '36px',
-        borderRadius: '9999px',
+        justifyContent: iconOnly ? 'center' : 'flex-start',
+        gap: compact ? '6px' : '7px',
+        padding: iconOnly ? '0' : compact ? '5px 10px' : '6px 12px',
+        minHeight: compact ? '30px' : '34px',
+        minWidth: iconOnly ? '32px' : undefined,
+        width: iconOnly ? '32px' : undefined,
+        borderRadius: 'var(--shape-radius-sm, 7px)',
         background: visual.badgeBg,
-        border: `1px solid ${visual.color}40`,
+        border: `1px solid ${visual.color}33`,
         color: visual.color,
-        fontSize: '0.78rem',
+        fontSize: compact ? '0.75rem' : '0.78rem',
         fontWeight: 500,
         cursor: 'pointer',
-        transition: 'all 0.2s ease',
+        transition: 'background 140ms ease, border-color 140ms ease',
         userSelect: 'none',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
         ...style,
       }}
     >
       <Icon
-        size={14}
-        style={visual.isSpinning ? { animation: 'spin 1.5s linear infinite' } : undefined}
+        size={13}
+        style={visual.isSpinning ? { animation: 'spin 1.5s linear infinite', flexShrink: 0 } : { flexShrink: 0 }}
       />
-      <span>{visual.label}</span>
+      {!iconOnly && <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{visual.label}</span>}
       {conflicts.length > 0 && (
         <span
           style={{

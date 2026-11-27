@@ -2,7 +2,6 @@ import {
   useSettingsStore,
   DEFAULT_FOCUS_SPACES,
   DEFAULT_DASHBOARD_WIDGETS,
-  type AppTheme,
   type FontStyle,
 } from '../store/useSettingsStore';
 import { useAppStore } from '../store/useAppStore';
@@ -53,7 +52,12 @@ import {
   Check,
   HelpCircle,
   Key,
+  Lock,
+  Keyboard,
+  FolderOpen,
+  ArrowLeft,
 } from 'lucide-react';
+import { Slider, Checkbox, Select, SegmentedControl } from '../components/ui';
 import React, { useRef, useState } from 'react';
 import { useToast } from '../contexts/ToastContext';
 import { validateBackupData } from '../utils/productivityMath';
@@ -119,6 +123,10 @@ const Settings = () => {
     typeof window !== 'undefined' ? window.innerWidth <= 768 : false
   );
   const [mobileSubpage, setMobileSubpage] = useState<'all' | 'sync' | 'appearance' | 'focus' | 'region' | 'data'>('all');
+  const [desktopCategory, setDesktopCategory] = useState<'profile' | 'appearance' | 'focus' | 'vault' | 'sync' | 'data'>('appearance');
+  const vaultRootFromNotes = useNoteStore((s) => s.vaultRoot);
+  const setVaultRoot = useNoteStore((s) => s.setVaultRoot);
+  const [vaultPathInput, setVaultPathInput] = useState(vaultRootFromNotes || 'AURA Notes');
 
   React.useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth <= 768);
@@ -431,15 +439,6 @@ const Settings = () => {
     }
   };
 
-  const themes: { value: AppTheme; label: string }[] = [
-    { value: 'glass', label: 'Glass (Default)' },
-    { value: 'ocean', label: 'Ocean' },
-    { value: 'midnight', label: 'Midnight' },
-    { value: 'sunset', label: 'Sunset' },
-    { value: 'forest', label: 'Forest' },
-    { value: 'minimalist', label: 'Minimalist' },
-  ];
-
   const fonts: { value: FontStyle; label: string }[] = [
     { value: 'theme', label: 'Theme Default (Multiverse)' },
     { value: 'inter', label: 'Inter (Sans-serif)' },
@@ -726,1013 +725,989 @@ const Settings = () => {
     }
   };
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', height: '100%', maxWidth: '800px', margin: '0 auto', paddingBottom: '32px' }}>
-      <header style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <SettingsIcon size={isMobile ? 24 : 32} />
-        <h1 style={{ fontSize: isMobile ? '1.85rem' : '2.5rem', margin: 0 }}>Settings</h1>
-      </header>
+  const desktopCategories: {
+    id: 'profile' | 'appearance' | 'focus' | 'vault' | 'sync' | 'data';
+    label: string;
+    icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+  }[] = [
+    { id: 'profile', label: 'Profile', icon: User },
+    { id: 'appearance', label: 'Appearance & Multiverse', icon: Layers },
+    { id: 'focus', label: 'Focus & Audio', icon: Clock },
+    { id: 'vault', label: 'Notes & Vault', icon: FolderOpen },
+    { id: 'sync', label: 'Sync & Backups', icon: Cloud },
+    { id: 'data', label: 'Data & Shortcuts', icon: Database },
+  ];
 
-      {isMobile && (
+  const renderProfileSection = () => (
+    <GlassPanel style={{ padding: '20px' }}>
+      <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 16px 0', fontSize: '1.05rem', fontWeight: 600 }}>
+        <User size={18} /> Profile
+      </h2>
+      <div style={{ display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
         <div
-          role="tablist"
-          aria-label="Settings Categories"
           style={{
+            width: '68px',
+            height: '68px',
+            borderRadius: '9999px',
+            background: avatar ? `url(${avatar}) center/cover` : 'var(--surface-3)',
+            border: '1px solid var(--border-color, var(--glass-border))',
             display: 'flex',
-            gap: '8px',
-            overflowX: 'auto',
-            paddingBottom: '4px',
-            scrollbarWidth: 'none',
-            WebkitOverflowScrolling: 'touch',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '1.6rem',
+            fontWeight: 700,
+            color: 'var(--text-primary)',
+            flexShrink: 0,
           }}
         >
-          {[
-            { id: 'all', label: 'All' },
-            { id: 'sync', label: 'Sync & Cloud' },
-            { id: 'appearance', label: 'Appearance' },
-            { id: 'focus', label: 'Focus & Timer' },
-            { id: 'region', label: 'Region & Units' },
-            { id: 'data', label: 'Data & Backup' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={mobileSubpage === tab.id}
-              onClick={() => setMobileSubpage(tab.id as any)}
-              className={`glass-button ${mobileSubpage === tab.id ? 'primary' : ''}`}
-              style={{
-                fontSize: '0.82rem',
-                padding: '6px 14px',
-                whiteSpace: 'nowrap',
-                borderRadius: '20px',
-                minHeight: '36px',
-                flexShrink: 0,
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
+          {!avatar && userName.charAt(0).toUpperCase()}
         </div>
-      )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-        
-        {/* Profile Settings */}
-        <GlassPanel>
-          <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-            <User size={24} /> Profile
-          </h2>
-          
-          <div style={{ display: 'flex', gap: '24px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ 
-              width: '80px', height: '80px', borderRadius: '40px', 
-              background: avatar ? `url(${avatar}) center/cover` : 'var(--accent-gradient)', 
-              display: 'flex', alignItems: 'center', justifyContent: 'center', 
-              fontSize: '2rem', fontWeight: 'bold', color: '#fff', 
-              boxShadow: '0 4px 12px rgba(0,0,0,0.1)' 
-            }}>
-              {!avatar && userName.charAt(0).toUpperCase()}
-            </div>
-            
-            <div style={{ flex: 1, minWidth: '200px' }}>
-              <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)' }}>Display Name</label>
-              <input 
-                type="text" 
-                className="glass-input" 
-                value={userName} 
-                onChange={(e) => setUserName(e.target.value)}
-                maxLength={30}
-              />
-            </div>
-            
-            <div style={{ display: 'flex', gap: '12px', flexDirection: 'column' }}>
-              <button className="glass-button" onClick={() => avatarInputRef.current?.click()}>
-                <Upload size={16} /> Upload Avatar
-              </button>
-              {avatar && (
-                <button className="glass-button" style={{ color: 'var(--danger)' }} onClick={() => setAvatar(null)}>
-                  <Trash2 size={16} /> Remove
-                </button>
-              )}
-              <input 
-                type="file" 
-                accept="image/*" 
-                style={{ display: 'none' }} 
-                ref={avatarInputRef}
-                onChange={handleAvatarUpload}
-              />
-            </div>
-          </div>
-        </GlassPanel>
-
-        {/* AURA Multiverse Visual Engine */}
-        <GlassPanel>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
-            <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-              <Layers size={24} /> Multiverse Visual Engine
-            </h2>
-            <span style={{ fontSize: '0.8rem', color: 'var(--accent-primary)', border: '1px solid var(--border-color)', padding: '2px 8px', borderRadius: '4px', fontFamily: 'var(--font-mono)' }}>
-              10 Orthogonal Dimensions Active
-            </span>
-          </div>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: '20px', fontSize: '0.9rem' }}>
-            Every theme is a cohesive architectural world structured across 10 design dimensions — typography hierarchy, silhouette geometry, tactile shadows, surfaces, and telemetry.
-          </p>
-
-          <label style={{ display: 'block', marginBottom: '10px', fontWeight: '600' }}>
-            Canonical Theme Worlds
+        <div style={{ flex: 1, minWidth: '200px' }}>
+          <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+            Display Name
           </label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '20px' }}>
-            {(Object.keys(THEME_WORLDS) as ThemeWorldId[]).map((id) => {
-              const world = THEME_WORLDS[id];
-              const isSelected = theme === id;
-              return (
-                <div
-                  key={id}
-                  onClick={() => setTheme(id)}
-                  style={{
-                    padding: '14px',
-                    borderRadius: world.shapes.radiusSm,
-                    border: isSelected ? '2px solid var(--accent-primary)' : '1px solid var(--border-color)',
-                    background: isSelected ? 'var(--glass-hover)' : 'var(--glass-bg)',
-                    boxShadow: isSelected ? 'var(--glass-shadow)' : 'none',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    gap: '8px',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div>
-                      <div style={{ fontWeight: 'bold', fontSize: '0.95rem' }}>{world.name}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{world.subtitle}</div>
-                    </div>
-                    {isSelected && (
-                      <span style={{ fontSize: '0.7rem', background: 'var(--accent-primary)', color: '#fff', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
-                        ACTIVE
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: '1.3' }}>
-                    {world.concept}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <input
+            type="text"
+            className="glass-input"
+            value={userName}
+            onChange={(e) => setUserName(e.target.value)}
+            maxLength={30}
+          />
+        </div>
 
-          {/* 10-Dimension Live Inspector Specimen */}
-          <div style={{ background: 'var(--glass-bg)', borderRadius: 'var(--shape-radius-sm)', border: '1px solid var(--border-color)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Sparkles size={16} color="var(--accent-primary)" /> 10-Dimension Visual Matrix Specimen
-              </h3>
-              <span style={{ fontSize: '0.8rem', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
-                World: <strong>{activeWorld.name}</strong>
-              </span>
-            </div>
+        <div style={{ display: 'flex', gap: '8px', flexDirection: 'column' }}>
+          <button type="button" className="glass-button" onClick={() => avatarInputRef.current?.click()}>
+            <Upload size={15} /> Upload Avatar
+          </button>
+          {avatar && (
+            <button type="button" className="glass-button" style={{ color: 'var(--danger)' }} onClick={() => setAvatar(null)}>
+              <Trash2 size={15} /> Remove
+            </button>
+          )}
+          <input
+            type="file"
+            accept="image/*"
+            style={{ display: 'none' }}
+            ref={avatarInputRef}
+            onChange={handleAvatarUpload}
+          />
+        </div>
+      </div>
+    </GlassPanel>
+  );
 
-            {/* Typography Specimen */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px', background: 'rgba(0,0,0,0.1)', padding: '12px', borderRadius: '6px' }}>
-              <div>
-                <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>1. Display Font</span>
-                <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 'bold' }}>AURA Cockpit</div>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>2. Body Font</span>
-                <div style={{ fontFamily: 'var(--font-body)', fontSize: '0.85rem' }}>Flow-state focus suite</div>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>3. Data / Mono</span>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', color: 'var(--accent-primary)' }}>25:00 ┼ 100%</div>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>4. Accent Kicker</span>
-                <div style={{ fontFamily: 'var(--font-accent)', fontSize: '0.8rem', textTransform: 'uppercase' }}>TURBO FOCUS</div>
-              </div>
-            </div>
+  const renderAppearanceSection = () => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <GlassPanel style={{ padding: '20px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '8px' }}>
+          <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0, fontSize: '1.05rem', fontWeight: 600 }}>
+            <Layers size={18} /> Multiverse Visual Engine
+          </h2>
+          <span style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', border: '1px solid var(--border-color)', padding: '2px 8px', borderRadius: '4px', fontFamily: 'var(--font-mono)' }}>
+            10 Orthogonal Dimensions
+          </span>
+        </div>
+        <p style={{ color: 'var(--text-secondary)', margin: '0 0 16px 0', fontSize: '0.84rem' }}>
+          Cohesive design worlds structured across typography, silhouette geometry, shadows, surfaces, and telemetry.
+        </p>
 
-            {/* Silhouette & Tactile Specimen */}
-            <div style={{ display: 'flex', gap: '12px', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                Radius: <code>{activeWorld.shapes.radius}</code> | Linework: <code>{activeWorld.linework.borderWidth} {activeWorld.linework.borderStyle}</code> | Blur: <code>{activeWorld.surfaces.blur}</code>
-              </div>
-              <button className="glass-button primary" style={{ padding: '6px 14px', fontSize: '0.85rem' }}>
-                Tactile Specimen Button
-              </button>
-            </div>
-
-            {/* Live Telemetry Progress Specimen */}
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '6px' }}>
-                <span>Dimension 10: Telemetry Progress ({activeWorld.telemetry.style})</span>
-                <span style={{ fontFamily: 'var(--font-mono)' }}>{previewProgress}%</span>
-              </div>
-              
-              <div style={{ padding: '10px 14px', background: 'rgba(0,0,0,0.15)', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {(() => {
-                  const sampleTelemetry = renderThemeTelemetry(previewProgress, theme);
-                  if (sampleTelemetry.type === 'ascii') {
-                    return <div style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontSize: '1.1rem' }}>{sampleTelemetry.rendered}</div>;
+        <div className="settings-multiverse-grid">
+          {(Object.keys(THEME_WORLDS) as ThemeWorldId[]).map((id) => {
+            const world = THEME_WORLDS[id];
+            const isSelected = activeWorld.id === id;
+            return (
+              <div
+                key={id}
+                role="button"
+                tabIndex={0}
+                data-theme-card={id}
+                data-selected={isSelected ? 'true' : 'false'}
+                aria-pressed={isSelected}
+                onClick={() => setTheme(id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setTheme(id);
                   }
-                  if (sampleTelemetry.type === 'segmented') {
-                    return (
-                      <div style={{ display: 'flex', gap: '4px', width: '100%' }}>
-                        {Array.from({ length: 10 }).map((_, i) => (
-                          <div
-                            key={i}
-                            style={{
-                              flex: 1,
-                              height: '10px',
-                              background: i < (sampleTelemetry.segmentsActive || 0) ? 'var(--accent-primary)' : 'rgba(0,0,0,0.2)',
-                              border: '2px solid var(--border-color)',
-                            }}
-                          />
-                        ))}
-                      </div>
-                    );
-                  }
-                  if (sampleTelemetry.type === '8bit') {
-                    return <div style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontSize: '0.9rem' }}>{sampleTelemetry.rendered}</div>;
-                  }
-                  if (sampleTelemetry.type === 'caliper') {
-                    return (
-                      <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--accent-primary)' }}>
-                          <span>├ CAL-000</span>
-                          <span>{sampleTelemetry.rendered}</span>
-                          <span>CAL-100 ┤</span>
-                        </div>
-                        <div style={{ height: '4px', width: '100%', background: 'rgba(2,132,199,0.2)' }}>
-                          <div style={{ height: '100%', width: `${sampleTelemetry.percent}%`, background: 'var(--accent-primary)' }} />
-                        </div>
-                      </div>
-                    );
-                  }
-                  return (
-                    <div style={{ width: '100%', height: '6px', background: 'rgba(255,255,255,0.1)', borderRadius: '999px', overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${sampleTelemetry.percent}%`, background: 'var(--accent-gradient, var(--accent-primary))', borderRadius: '999px' }} />
-                    </div>
-                  );
-                })()}
-              </div>
-
-              <input
-                type="range"
-                min="0"
-                max="100"
-                value={previewProgress}
-                onChange={(e) => setPreviewProgress(Number(e.target.value))}
-                style={{ width: '100%', marginTop: '8px' }}
-              />
-            </div>
-          </div>
-
-          <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)' }}>Legacy Color Palettes</label>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '24px' }}>
-            {themes.map((t) => (
-              <button
-                key={t.value}
-                onClick={() => setTheme(t.value)}
-                className={`glass-button ${theme === t.value ? 'primary' : ''}`}
-                style={{ flex: '1 1 calc(33% - 8px)', justifyContent: 'center' }}
+                }}
+                style={{
+                  padding: '12px',
+                  borderRadius: world.shapes.radiusSm,
+                  border: isSelected ? '2px solid var(--accent-primary)' : '1px solid var(--border-color)',
+                  boxShadow: isSelected ? '0 0 0 1px var(--accent-primary)' : 'none',
+                  background: isSelected
+                    ? 'color-mix(in srgb, var(--accent-primary) 14%, var(--surface-2, var(--glass-bg)))'
+                    : 'var(--surface-2, var(--glass-bg))',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                  minWidth: 0,
+                  transition: 'border-color 140ms ease, background 140ms ease, box-shadow 140ms ease',
+                }}
               >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
-            <div>
-              <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)' }}><Moon size={16} style={{ display: 'inline', verticalAlign: 'middle' }}/> App Mode</label>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button onClick={() => setMode('light')} className={`glass-button ${mode === 'light' ? 'primary' : ''}`} style={{ flex: 1 }}>Light</button>
-                <button onClick={() => setMode('dark')} className={`glass-button ${mode === 'dark' ? 'primary' : ''}`} style={{ flex: 1 }}>Dark</button>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: '0.88rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{world.name}</div>
+                    <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{world.subtitle}</div>
+                  </div>
+                  {isSelected && (
+                    <span style={{ fontSize: '0.66rem', background: 'var(--accent-primary)', color: 'var(--text-on-accent, #ffffff)', padding: '2px 6px', borderRadius: '4px', fontWeight: 700, flexShrink: 0, letterSpacing: '0.04em' }}>
+                      ACTIVE
+                    </span>
+                  )}
+                </div>
+                <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', lineHeight: 1.35 }}>
+                  {world.concept}
+                </div>
               </div>
-            </div>
+            );
+          })}
+        </div>
 
-            <div style={{ gridColumn: '1 / -1' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <label style={{ margin: 0, color: 'var(--text-secondary)' }}>Accent Color</label>
-                {accentColor !== activeWorld.palette.accentPrimary && (
-                  <button
-                    onClick={() => setAccentColor(activeWorld.palette.accentPrimary)}
-                    style={{ background: 'transparent', border: 'none', color: 'var(--accent-primary)', fontSize: '0.8rem', cursor: 'pointer', textDecoration: 'underline' }}
-                  >
-                    Reset to {activeWorld.name} Accent
-                  </button>
-                )}
-              </div>
-              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                {['#3b82f6', '#8b5cf6', '#ec4899', '#f43f5e', '#f97316', '#eab308', '#10b981', '#14b8a6'].map(color => (
-                  <button 
-                    key={color} 
-                    onClick={() => setAccentColor(color)}
-                    style={{ 
-                      width: '32px', height: '32px', borderRadius: '16px', background: color, border: 'none', cursor: 'pointer',
-                      boxShadow: accentColor === color ? `0 0 0 2px var(--bg-primary), 0 0 0 4px ${color}` : 'none'
-                    }} 
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '24px', alignItems: 'center' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                <input type="checkbox" checked={disableAnimations} onChange={(e) => setDisableAnimations(e.target.checked)} />
-                Disable Animations
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                <input type="checkbox" checked={reduceMotion} onChange={(e) => setReduceMotion(e.target.checked)} />
-                Reduce Motion
-              </label>
-            </div>
-            
-            <div style={{ gridColumn: '1 / -1', marginTop: '8px' }}>
-              <label style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', color: 'var(--text-secondary)' }}>
-                <span>UI Scaling</span>
-                <span>{uiScale}%</span>
-              </label>
-              <input 
-                type="range" 
-                min="80" 
-                max="150" 
-                step="5" 
-                value={uiScale} 
-                onChange={(e) => setUiScale(parseInt(e.target.value))}
-                style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
-              />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                <span>Smaller</span>
-                <span>Default</span>
-                <span>Larger</span>
-              </div>
-            </div>
-          </div>
-        </GlassPanel>
-
-        {/* Focus Settings */}
-        <GlassPanel>
-          <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-            <Clock size={24} /> Focus Defaults
-          </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '24px' }}>
-            <div>
-              <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)' }}>Pomodoro (min)</label>
-              <input type="number" className="glass-input" value={defaultPomodoroLength} onChange={(e) => setDefaultPomodoroLength(parseInt(e.target.value) || 25)} min="1" max="120" />
-            </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)' }}>Short Break (min)</label>
-              <input type="number" className="glass-input" value={defaultShortBreakLength} onChange={(e) => setDefaultShortBreakLength(parseInt(e.target.value) || 5)} min="1" max="30" />
-            </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)' }}>Long Break (min)</label>
-              <input type="number" className="glass-input" value={defaultLongBreakLength} onChange={(e) => setDefaultLongBreakLength(parseInt(e.target.value) || 15)} min="1" max="60" />
-            </div>
-          </div>
-        </GlassPanel>
-
-        {/* Typography Settings */}
-        <GlassPanel>
-          <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-            <Type size={24} /> Typography
-          </h2>
-          
-          <div>
-            <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)' }}>Font Style</label>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              {fonts.map((f) => (
+        {/* 10-Dimension Specimen: Typography Roles, Shape/Border/Shadow, Tactile Control & Telemetry */}
+        <div
+          data-testid="visual-matrix-specimen"
+          style={{
+            background: 'var(--surface-2, var(--glass-bg))',
+            borderRadius: 'var(--shape-radius-sm, 7px)',
+            border: '1px solid var(--border-color)',
+            padding: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+            marginBottom: '18px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontSize: '0.84rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <Sparkles size={14} color="var(--accent-primary)" /> Visual Matrix Specimen
+            </span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.74rem', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
+                {activeWorld.name} · {activeWorld.telemetry.style}
+              </span>
+              {[25, 65, 90].map((pct) => (
                 <button
-                  key={f.value}
-                  onClick={() => setFont(f.value)}
-                  className={`glass-button ${font === f.value ? 'primary' : ''}`}
-                  style={{ flex: '1 1 calc(50% - 8px)' }}
+                  key={pct}
+                  type="button"
+                  onClick={() => setPreviewProgress(pct)}
+                  className={`glass-button ${previewProgress === pct ? 'primary' : ''}`}
+                  style={{ padding: '2px 7px', minBlockSize: '24px', fontSize: '0.7rem' }}
                 >
-                  <span style={{ fontFamily: `var(--font-family)`, fontSize: '1.1rem' }}>{f.label}</span>
+                  {pct}%
                 </button>
               ))}
             </div>
           </div>
-        </GlassPanel>
 
-        {/* Region Settings */}
-        {(!isMobile || mobileSubpage === 'all' || mobileSubpage === 'region') && (
-          <GlassPanel>
-            <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-              <Thermometer size={24} /> Region & Units
-            </h2>
-            
-            <div>
-              <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text-secondary)' }}>Temperature Unit</label>
-              {isMobile ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setTempUnit('celsius')}
-                    className={`glass-button ${tempUnit === 'celsius' ? 'primary' : ''}`}
-                    style={{ width: '100%', minHeight: '44px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 16px' }}
-                  >
-                    <span>Celsius (°C)</span>
-                    {tempUnit === 'celsius' && <Check size={18} />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTempUnit('fahrenheit')}
-                    className={`glass-button ${tempUnit === 'fahrenheit' ? 'primary' : ''}`}
-                    style={{ width: '100%', minHeight: '44px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 16px' }}
-                  >
-                    <span>Fahrenheit (°F)</span>
-                    {tempUnit === 'fahrenheit' && <Check size={18} />}
-                  </button>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button onClick={() => setTempUnit('celsius')} className={`glass-button ${tempUnit === 'celsius' ? 'primary' : ''}`} style={{ flex: 1 }}>Celsius (°C)</button>
-                  <button onClick={() => setTempUnit('fahrenheit')} className={`glass-button ${tempUnit === 'fahrenheit' ? 'primary' : ''}`} style={{ flex: 1 }}>Fahrenheit (°F)</button>
-                </div>
-              )}
-            </div>
-          </GlassPanel>
-        )}
-
-        {/* Synchronization Cockpit */}
-        {(!isMobile || mobileSubpage === 'all' || mobileSubpage === 'sync') && (
-          <GlassPanel>
-            <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', justifyContent: 'space-between', alignItems: isMobile ? 'stretch' : 'center', marginBottom: '16px', gap: '12px' }}>
-              <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0, fontSize: isMobile ? '1.15rem' : '1.25rem' }}>
-                <Cloud size={24} /> Synchronization & Cloud Sync
-              </h2>
+          {/* 4 Typography Roles */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))',
+              gap: '8px',
+            }}
+          >
+            {[
+              { role: 'Display', sample: 'AURA 2.0', family: activeWorld.typography.display, weight: 700 },
+              { role: 'Body', sample: 'Readable prose', family: activeWorld.typography.body, weight: 400 },
+              { role: 'Mono', sample: '04:25 / 100%', family: activeWorld.typography.mono, weight: 500 },
+              { role: 'Accent', sample: 'SYS.ACTIVE', family: activeWorld.typography.accent, weight: 600 },
+            ].map((item) => (
               <div
-                className="sync-mode-selector"
+                key={item.role}
                 style={{
-                  display: 'flex',
-                  background: 'var(--glass-bg)',
-                  borderRadius: '8px',
-                  border: '1px solid var(--glass-border)',
-                  padding: '3px',
-                  gap: '4px',
-                  width: isMobile ? '100%' : 'auto',
-                  maxWidth: '100%',
+                  padding: '8px 10px',
+                  background: 'var(--surface-0, var(--surface-1))',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: 'var(--shape-radius-sm, 6px)',
+                  minWidth: 0,
                 }}
               >
-                <button
-                  className={`glass-button ${syncMode === 'local-only' ? 'primary' : ''}`}
-                  style={{ padding: '8px 14px', fontSize: '0.85rem', border: 'none', flex: 1, minHeight: '40px', justifyContent: 'center' }}
-                  onClick={() => setSyncMode('local-only')}
-                >
-                  <HardDrive size={15} /> Local Only
-                </button>
-                <button
-                  className={`glass-button ${syncMode === 'google-drive' ? 'primary' : ''}`}
-                  style={{ padding: '8px 14px', fontSize: '0.85rem', border: 'none', flex: 1, minHeight: '40px', justifyContent: 'center' }}
-                  onClick={() => {
-                    setSyncMode('google-drive');
+                <div style={{ fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted, var(--text-secondary))' }}>
+                  {item.role}
+                </div>
+                <div
+                  style={{
+                    fontFamily: item.family,
+                    fontWeight: item.weight,
+                    fontSize: '0.84rem',
+                    marginTop: '3px',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
                   }}
                 >
-                  <Cloud size={15} /> Google Drive (PKCE)
-                </button>
+                  {item.sample}
+                </div>
               </div>
+            ))}
+          </div>
+
+          {/* Shape / Border / Shadow Token Summary + Specimen Control */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px',
+              padding: '10px 12px',
+              background: 'var(--surface-0, var(--surface-1))',
+              border: `${activeWorld.linework.borderWidth} ${activeWorld.linework.borderStyle} var(--border-color)`,
+              borderRadius: activeWorld.shapes.radiusSm,
+              boxShadow: activeWorld.depth.shadow,
+            }}
+          >
+            <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', fontSize: '0.74rem', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
+              <span>Radius: <strong style={{ color: 'var(--text-primary)' }}>{activeWorld.shapes.radius}</strong></span>
+              <span>Stroke: <strong style={{ color: 'var(--text-primary)' }}>{activeWorld.linework.borderWidth} {activeWorld.linework.borderStyle}</strong></span>
+              <span>Blur: <strong style={{ color: 'var(--text-primary)' }}>{activeWorld.surfaces.blur}</strong></span>
+            </div>
+            <button
+              type="button"
+              className="glass-button primary"
+              style={{ minBlockSize: '30px', padding: '5px 12px', fontSize: '0.78rem' }}
+            >
+              Interactive Specimen
+            </button>
+          </div>
+
+          <div style={{ padding: '10px 12px', background: 'var(--surface-0, var(--surface-1))', border: '1px solid var(--border-color)', borderRadius: 'var(--shape-radius-sm, 6px)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {(() => {
+                const sampleTelemetry = renderThemeTelemetry(previewProgress, theme);
+                if (sampleTelemetry.type === 'ascii') {
+                  return <div style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontSize: '0.96rem', textAlign: 'center' }}>{sampleTelemetry.rendered}</div>;
+                }
+                if (sampleTelemetry.type === 'segmented') {
+                  return (
+                    <div style={{ display: 'flex', gap: '4px', width: '100%' }}>
+                      {Array.from({ length: 10 }).map((_, i) => (
+                        <div key={i} style={{ flex: 1, height: '8px', background: i < (sampleTelemetry.segmentsActive || 0) ? 'var(--accent-primary)' : 'var(--surface-3)', border: '1px solid var(--border-color)' }} />
+                      ))}
+                    </div>
+                  );
+                }
+                if (sampleTelemetry.type === '8bit') {
+                  return <div style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontSize: '0.86rem', textAlign: 'center' }}>{sampleTelemetry.rendered}</div>;
+                }
+                if (sampleTelemetry.type === 'caliper') {
+                  return (
+                    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--accent-primary)' }}>
+                        <span>000</span><span>{sampleTelemetry.rendered}</span><span>100</span>
+                      </div>
+                      <div style={{ height: '4px', width: '100%', background: 'var(--surface-3)' }}>
+                        <div style={{ height: '100%', width: `${sampleTelemetry.percent}%`, background: 'var(--accent-primary)' }} />
+                      </div>
+                    </div>
+                  );
+                }
+                return (
+                  <div style={{ width: '100%', height: '6px', background: 'var(--surface-3)', borderRadius: '999px', overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${sampleTelemetry.percent}%`, background: 'var(--accent-primary)', borderRadius: '999px' }} />
+                  </div>
+                );
+              })()}
+            </div>
+            <span className="tabular-nums" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--text-secondary)', flexShrink: 0 }}>
+              {previewProgress}%
+            </span>
+          </div>
+        </div>
+
+        {/* Flat Grouped Appearance Controls */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 260px) minmax(0, 320px)', gap: '16px', alignItems: 'end' }}>
+            <div data-testid="settings-mode-wrap" style={{ maxWidth: isMobile ? '100%' : '260px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                <Moon size={14} /> Color Mode
+              </label>
+              <SegmentedControl<'light' | 'dark'>
+                ariaLabel="Color Mode"
+                roleMode="radiogroup"
+                value={mode === 'light' ? 'light' : 'dark'}
+                onChange={(val) => setMode(val)}
+                options={[
+                  { value: 'light', label: 'Light' },
+                  { value: 'dark', label: 'Dark' },
+                ]}
+              />
             </div>
 
-          <p style={{ color: 'var(--text-secondary)', marginBottom: '18px' }}>
-            {syncMode === 'google-drive'
-              ? 'Bi-directional delta synchronization targeting your private Google Drive app folder with non-destructive 3-way conflict resolution.'
-              : 'Local-first architecture. All data remains exclusively on this device. Switch to Google Drive to synchronize across desktop and mobile.'}
-          </p>
-
-          {syncMode === 'google-drive' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', marginBottom: '20px' }}>
-              {/* Account Telemetry, Quota & Authentication State */}
-              {userEmail ? (
-                /* Authenticated State */
-                <div
-                  style={{
-                    background: 'var(--glass-hover)',
-                    border: '1px solid var(--glass-border)',
-                    borderRadius: '12px',
-                    padding: '16px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div
-                        style={{
-                          width: '36px',
-                          height: '36px',
-                          borderRadius: '50%',
-                          background: 'rgba(56, 189, 248, 0.15)',
-                          color: '#38bdf8',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontWeight: 600,
-                        }}
-                      >
-                        {userDisplayName ? userDisplayName[0].toUpperCase() : 'G'}
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-primary)' }}>
-                          {userDisplayName || 'Google Account'}
-                        </div>
-                        <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                          {userEmail}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                      <button
-                        className="glass-button primary"
-                        style={{ padding: '8px 16px', fontSize: '0.85rem' }}
-                        onClick={() => syncNow()}
-                        disabled={syncStatus === 'syncing'}
-                      >
-                        <RefreshCw size={15} style={syncStatus === 'syncing' ? { animation: 'spin 1.5s linear infinite' } : undefined} />
-                        {syncStatus === 'syncing' ? 'Syncing...' : 'Sync Now'}
-                      </button>
-                      <button
-                        className="glass-button"
-                        style={{ padding: '8px 14px', fontSize: '0.85rem', color: 'var(--danger)' }}
-                        onClick={() => disableDriveSync()}
-                      >
-                        Disconnect
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Storage Quota Progress */}
-                  {quotaTotalBytes > 0 && (
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                        <span>Drive Storage Quota</span>
-                        <span>
-                          {(quotaUsageBytes / (1024 * 1024 * 1024)).toFixed(2)} GB of {(quotaTotalBytes / (1024 * 1024 * 1024)).toFixed(2)} GB used
-                        </span>
-                      </div>
-                      <div
-                        style={{
-                          width: '100%',
-                          height: '8px',
-                          background: 'rgba(255, 255, 255, 0.1)',
-                          borderRadius: '4px',
-                          overflow: 'hidden',
-                        }}
-                      >
-                        <div
-                          style={{
-                            height: '100%',
-                            width: `${Math.min(100, Math.round((quotaUsageBytes / quotaTotalBytes) * 100))}%`,
-                            background: 'var(--accent-gradient, #6366f1)',
-                            borderRadius: '4px',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {lastSyncedAt && (
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                      Last synchronized: {new Date(lastSyncedAt).toLocaleString()}
-                    </div>
-                  )}
-                  {isMeteredPaused && (
-                    <div style={{ fontSize: '0.8rem', color: 'var(--warning)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <WifiOff size={14} /> Large attachments paused on metered network.
-                    </div>
-                  )}
-                  {syncError && (
-                    <div style={{ fontSize: '0.82rem', color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <AlertTriangle size={14} /> {syncError}
-                    </div>
-                  )}
-                </div>
-              ) : isAuthorizing ? (
-                /* Authorization in Progress State */
-                <div
-                  style={{
-                    background: 'var(--glass-hover)',
-                    border: '1px solid rgba(56, 189, 248, 0.4)',
-                    borderRadius: '12px',
-                    padding: '20px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '14px',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <RefreshCw size={22} style={{ animation: 'spin 1.5s linear infinite', color: 'var(--primary)' }} />
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
-                        Waiting for Google Authorization...
-                      </div>
-                      <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                        A browser window should have opened. Sign in with your Google Account and grant Drive permissions.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {authUrl && (
-                      <>
-                        <button
-                          className="glass-button"
-                          style={{ padding: '8px 14px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px' }}
-                          onClick={() => oAuthManager.openAuthUrl(authUrl)}
-                        >
-                          <ExternalLink size={14} /> Re-open Sign-In Page
-                        </button>
-                        <button
-                          className="glass-button"
-                          style={{ padding: '8px 14px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px' }}
-                          onClick={() => handleCopyAuthUrl(authUrl)}
-                        >
-                          {copiedLink ? <Check size={14} style={{ color: 'var(--success)' }} /> : <Copy size={14} />}
-                          {copiedLink ? 'Copied Link!' : 'Copy Link'}
-                        </button>
-                      </>
-                    )}
-                    <button
-                      className="glass-button"
-                      style={{ padding: '8px 14px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}
-                      onClick={() => cancelOAuthFlow()}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-
-                  {/* Fallback Manual Code / Redirect URL Entry */}
-                  <div style={{ borderTop: '1px solid var(--glass-border)', paddingTop: '14px', marginTop: '2px' }}>
-                    <div style={{ fontSize: '0.83rem', color: 'var(--text-secondary)', marginBottom: '8px' }}>
-                      <strong>Browser stuck on "127.0.0.1 refused to connect"?</strong>
-                      <br />
-                      This happens when the automatic loopback redirect is blocked. Copy the <strong>full address</strong> from your browser's address bar and paste it below:
-                    </div>
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <input
-                        type="text"
-                        className="glass-input"
-                        placeholder="Paste http://127.0.0.1:42813/oauth2callback?code=... or code"
-                        value={manualCodeInput}
-                        onChange={(e) => setManualCodeInput(e.target.value)}
-                      />
-                      <button
-                        className="glass-button primary"
-                        style={{ whiteSpace: 'nowrap', padding: '0 16px' }}
-                        onClick={handleSubmitManualCode}
-                        disabled={isSubmittingCode}
-                      >
-                        {isSubmittingCode ? 'Connecting...' : 'Complete Sign-In'}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                /* Disconnected / Not Authenticated State */
-                <div
-                  style={{
-                    background: 'var(--glass-hover)',
-                    border: '1px solid var(--glass-border)',
-                    borderRadius: '12px',
-                    padding: '20px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '14px',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '1.05rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <Cloud size={18} style={{ color: 'var(--primary)' }} /> Connect Google Drive
-                      </div>
-                      <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '3px' }}>
-                        Authorize AURA to synchronize your markdown notes, tasks, habits, and settings with your private Google Drive app folder.
-                      </div>
-                    </div>
-
-                    <button
-                      className="glass-button primary"
-                      style={{ padding: '9px 18px', fontSize: '0.9rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}
-                      onClick={() => initiateOAuthFlow()}
-                    >
-                      <LogIn size={16} /> Sign in with Google
-                    </button>
-                  </div>
-
-                  {syncError && (
-                    <div style={{ fontSize: '0.83rem', color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(239, 68, 68, 0.1)', padding: '10px 14px', borderRadius: '8px' }}>
-                      <AlertTriangle size={16} />
-                      <div style={{ flex: 1 }}>{syncError}</div>
-                      <button
-                        className="glass-button"
-                        style={{ fontSize: '0.8rem', padding: '4px 10px' }}
-                        onClick={() => initiateOAuthFlow()}
-                      >
-                        Retry
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Manual code entry toggle */}
-                  <div>
-                    <button
-                      type="button"
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--primary)',
-                        cursor: 'pointer',
-                        fontSize: '0.82rem',
-                        padding: 0,
-                        textDecoration: 'underline',
-                      }}
-                      onClick={() => setShowManualCodeEntry(!showManualCodeEntry)}
-                    >
-                      {showManualCodeEntry ? 'Hide manual code entry' : 'Trouble signing in? Enter authorization code or URL manually'}
-                    </button>
-
-                    {showManualCodeEntry && (
-                      <div style={{ marginTop: '10px', display: 'flex', gap: '8px' }}>
-                        <input
-                          type="text"
-                          className="glass-input"
-                          placeholder="Paste http://127.0.0.1:42813/oauth2callback?code=... or authorization code"
-                          value={manualCodeInput}
-                          onChange={(e) => setManualCodeInput(e.target.value)}
-                        />
-                        <button
-                          className="glass-button primary"
-                          style={{ whiteSpace: 'nowrap', padding: '0 16px' }}
-                          onClick={handleSubmitManualCode}
-                          disabled={isSubmittingCode}
-                        >
-                          {isSubmittingCode ? 'Connecting...' : 'Submit'}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Custom Google OAuth Client ID & Setup Guide */}
-              <div
-                style={{
-                  background: 'var(--glass-hover)',
-                  border: '1px solid var(--glass-border)',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '12px',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                  <div style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Key size={16} /> Google Cloud OAuth 2.0 Credentials (PKCE)
-                  </div>
-                  <button
-                    type="button"
-                    className="glass-button"
-                    style={{ fontSize: '0.8rem', padding: '4px 10px', display: 'flex', alignItems: 'center', gap: '5px' }}
-                    onClick={() => setShowSetupGuide(!showSetupGuide)}
-                  >
-                    <HelpCircle size={13} /> {showSetupGuide ? 'Hide Setup Guide' : 'Google Cloud Setup Guide (3 mins)'}
-                  </button>
-                </div>
-
-                {!customClientId && (
-                  <div style={{ fontSize: '0.82rem', color: 'var(--warning)', background: 'rgba(234, 179, 8, 0.1)', padding: '10px 14px', borderRadius: '8px', lineHeight: 1.4 }}>
-                    ⚠️ <strong>Google Cloud Client ID Required:</strong> AURA is a privacy-first, local-first application and does not ship with centralized shared credentials. To connect to Google Drive, specify your own free Google Cloud Console OAuth 2.0 Client ID below.
-                  </div>
-                )}
-
-                {showSetupGuide && (
-                  <div style={{ background: 'rgba(0, 0, 0, 0.25)', border: '1px solid var(--glass-border)', borderRadius: '8px', padding: '14px', fontSize: '0.83rem', lineHeight: 1.6, color: 'var(--text-secondary)' }}>
-                    <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '8px' }}>
-                      How to create your free Google Cloud OAuth 2.0 Client ID:
-                    </div>
-                    <ol style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <li>Go to the <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer" style={{ color: 'var(--primary)' }}>Google Cloud Console</a> and create a new project (e.g. <em>AURA Suite</em>).</li>
-                      <li>Navigate to <strong>APIs &amp; Services &gt; Library</strong>, search for <strong>Google Drive API</strong>, and click <strong>Enable</strong>.</li>
-                      <li>Go to <strong>APIs &amp; Services &gt; OAuth consent screen</strong>:
-                        <ul style={{ paddingLeft: '16px', marginTop: '2px' }}>
-                          <li>Select <strong>External</strong> &rarr; Fill in App Name (<em>AURA</em>) and your email.</li>
-                          <li>Scopes: Add <code style={{ background: 'rgba(255,255,255,0.1)', padding: '1px 4px', borderRadius: '3px' }}>.../auth/drive.file</code>.</li>
-                          <li>Test Users: Add your personal Google account email address.</li>
-                        </ul>
-                      </li>
-                      <li>Go to <strong>APIs &amp; Services &gt; Credentials &gt; Create Credentials &gt; OAuth client ID</strong>:
-                        <ul style={{ paddingLeft: '16px', marginTop: '2px' }}>
-                          <li>Application type: Choose <strong>Desktop App</strong> (or <strong>Web application</strong>).</li>
-                          <li>Authorized redirect URI: <code style={{ background: 'rgba(255,255,255,0.1)', padding: '1px 4px', borderRadius: '3px' }}>http://127.0.0.1:42813/oauth2callback</code></li>
-                        </ul>
-                      </li>
-                      <li>Copy your generated <strong>Client ID</strong> (ends with <code style={{ background: 'rgba(255,255,255,0.1)', padding: '1px 4px', borderRadius: '3px' }}>.apps.googleusercontent.com</code>) and paste it below.</li>
-                    </ol>
-                    <div style={{ marginTop: '10px', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                      🔒 <strong>Security (RFC 8252 PKCE):</strong> No Client Secret is needed or stored. All token requests use cryptographically random SHA-256 S256 code verifiers generated locally on your device.
-                    </div>
-                  </div>
-                )}
-
-                <div>
-                  <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                    Google OAuth 2.0 Client ID
-                  </label>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <input
-                      type="text"
-                      className="glass-input"
-                      placeholder="e.g. 123456789012-abcde...apps.googleusercontent.com"
-                      value={customClientIdInput}
-                      onChange={(e) => setCustomClientIdInput(e.target.value)}
-                    />
-                    <button
-                      className="glass-button"
-                      style={{ whiteSpace: 'nowrap', padding: '0 16px' }}
-                      onClick={handleSaveCustomClientId}
-                    >
-                      Save Client ID
-                    </button>
-                  </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                    {customClientId && customClientId.endsWith('.apps.googleusercontent.com') ? (
-                      <span style={{ color: 'var(--success)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <Check size={13} /> Active OAuth Client ID configured.
-                      </span>
-                    ) : (
-                      'RFC 8252 PKCE compatible. Specify your custom Google Cloud Console OAuth 2.0 Client ID.'
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Metered Network Preferences */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={pauseLargeAttachmentsOnMetered}
-                    onChange={(e) => setPauseLargeAttachmentsOnMetered(e.target.checked)}
-                  />
-                  Pause large attachments on metered / mobile connections
-                </label>
-
-                {pauseLargeAttachmentsOnMetered && (
-                  <div>
-                    <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                      <span>Attachment Size Limit (MB)</span>
-                      <span>{meteredAttachmentThresholdMB} MB</span>
-                    </label>
-                    <input
-                      type="range"
-                      min="5"
-                      max="100"
-                      step="5"
-                      value={meteredAttachmentThresholdMB}
-                      onChange={(e) => setMeteredAttachmentThresholdMB(parseInt(e.target.value, 10))}
-                      style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Sync Conflicts Section */}
-              {conflicts.length > 0 && (
-                <div
-                  style={{
-                    background: 'rgba(249, 115, 22, 0.12)',
-                    border: '1px solid rgba(249, 115, 22, 0.3)',
-                    borderRadius: '12px',
-                    padding: '14px',
-                  }}
-                >
-                  <div style={{ fontWeight: 600, color: '#f97316', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <AlertTriangle size={16} /> Active File Conflicts ({conflicts.length})
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {conflicts.map((conflict) => (
-                      <div
-                        key={conflict.id}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          fontSize: '0.85rem',
-                          background: 'rgba(0, 0, 0, 0.2)',
-                          padding: '8px 12px',
-                          borderRadius: '8px',
-                        }}
-                      >
-                        <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          <div>Original: {conflict.originalPath}</div>
-                          <div style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>Preserved: {conflict.conflictPath}</div>
-                        </div>
-                        <button
-                          className="glass-button"
-                          style={{ padding: '4px 10px', fontSize: '0.8rem' }}
-                          onClick={() => resolveConflict(conflict.id)}
-                        >
-                          Dismiss
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Portable AURA Package Management */}
-          <div style={{ borderTop: '1px solid var(--glass-border)', paddingTop: '18px', marginTop: '12px' }}>
-            <h3 style={{ fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-              <Package size={20} /> Portable Workspace Packages (.zip / .aura-sync)
-            </h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginBottom: '16px' }}>
-              Export or import your complete workspace (Markdown knowledge vault, tasks, habits, journal, and settings) in a self-contained verified archive. Standard .zip archives can be extracted directly with Windows Explorer, 7-Zip, or WinRAR.
-            </p>
-
-            <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Format:</span>
-                <select
-                  className="glass-input"
-                  style={{ width: 'auto', padding: '8px 12px', fontSize: '0.85rem' }}
-                  value={packageExportFormat}
-                  onChange={(e) => setPackageExportFormat(e.target.value as 'zip' | 'aura-sync')}
-                >
-                  <option value="zip">Standard ZIP (.zip) — Recommended</option>
-                  <option value="aura-sync">AURA Sync (.aura-sync)</option>
-                </select>
-              </div>
-
-              <button
-                className="glass-button primary"
-                onClick={handleExportAuraPackage}
-                disabled={isExportingPackage}
-                style={{ width: isMobile ? '100%' : 'auto', minHeight: '44px', justifyContent: 'center' }}
-              >
-                <Download size={17} /> {isExportingPackage ? 'Exporting...' : `Export Workspace (${packageExportFormat === 'zip' ? '.zip' : '.aura-sync'})`}
-              </button>
-              <button
-                className="glass-button"
-                onClick={() => auraFileInputRef.current?.click()}
-                style={{ width: isMobile ? '100%' : 'auto', minHeight: '44px', justifyContent: 'center' }}
-              >
-                <Upload size={17} /> Import Package (.zip / .aura-sync)
-              </button>
-              <input
-                type="file"
-                accept=".zip,.aura-sync,application/zip,application/x-zip-compressed,application/octet-stream,*/*"
-                style={{ display: 'none' }}
-                ref={auraFileInputRef}
-                onChange={handleAuraPackageSelected}
+            <div style={{ maxWidth: isMobile ? '100%' : '320px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                <Type size={14} /> Typography
+              </label>
+              <Select
+                ariaLabel="Font Style"
+                value={font}
+                onChange={(v) => setFont(v as FontStyle)}
+                options={fonts}
               />
             </div>
           </div>
-        </GlassPanel>
-        )}
 
-        {/* Legacy Data & Backup */}
-        {(!isMobile || mobileSubpage === 'all' || mobileSubpage === 'data') && (
-          <GlassPanel>
-            <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-              <Database size={24} /> Browser Storage & Reset
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', marginBottom: '16px' }}>
-              Direct raw JSON database export or application factory reset.
-            </p>
-            
-            <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: isMobile ? '10px' : '16px', flexWrap: 'wrap' }}>
-              <button className="glass-button" onClick={handleExport} style={{ width: isMobile ? '100%' : 'auto', minHeight: '44px', justifyContent: 'center' }}>
-                <Download size={18} /> Export Raw JSON
-              </button>
-              <button className="glass-button" onClick={() => fileInputRef.current?.click()} style={{ width: isMobile ? '100%' : 'auto', minHeight: '44px', justifyContent: 'center' }}>
-                <Upload size={18} /> Import Raw JSON
-              </button>
-              <button className="glass-button" style={{ color: 'var(--warning)', width: isMobile ? '100%' : 'auto', minHeight: '44px', justifyContent: 'center' }} onClick={handleClearData}>
-                <RotateCcw size={18} /> Clear Data
-              </button>
-              <button className="glass-button" style={{ color: 'var(--danger)', width: isMobile ? '100%' : 'auto', minHeight: '44px', justifyContent: 'center' }} onClick={handleResetApp}>
-                <AlertTriangle size={18} /> Reset App
-              </button>
-              <input 
-                type="file" 
-                accept=".json,.zip,.aura-sync,application/json,application/zip,application/x-zip-compressed,application/octet-stream" 
-                style={{ display: 'none' }} 
-                ref={fileInputRef}
-                onChange={handleImport}
-              />
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <label style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>Accent Color</label>
+              {accentColor !== activeWorld.palette.accentPrimary && (
+                <button
+                  type="button"
+                  onClick={() => setAccentColor(activeWorld.palette.accentPrimary)}
+                  style={{ background: 'transparent', border: 'none', color: 'var(--accent-primary)', fontSize: '0.78rem', cursor: 'pointer', textDecoration: 'underline' }}
+                >
+                  Reset to {activeWorld.name}
+                </button>
+              )}
             </div>
-          </GlassPanel>
-        )}
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              {['#6366f1', '#3b82f6', '#8b5cf6', '#ec4899', '#f43f5e', '#f97316', '#eab308', '#10b981', '#14b8a6'].map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  onClick={() => setAccentColor(color)}
+                  aria-label={`Set accent color ${color}`}
+                  style={{
+                    width: '26px',
+                    height: '26px',
+                    borderRadius: '999px',
+                    background: color,
+                    border: 'none',
+                    cursor: 'pointer',
+                    boxShadow: accentColor === color ? `0 0 0 2px var(--surface-1), 0 0 0 4px ${color}` : 'none',
+                  }}
+                />
+              ))}
+            </div>
+          </div>
 
+          <div data-testid="settings-scale-wrap" style={{ maxWidth: isMobile ? '100%' : '380px' }}>
+            <Slider
+              label="UI Scaling"
+              value={uiScale}
+              min={80}
+              max={150}
+              step={5}
+              formatValue={(v) => `${v}%`}
+              onChange={setUiScale}
+            />
+          </div>
+
+          <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', paddingTop: '4px' }}>
+            <Checkbox label="Disable Animations" checked={disableAnimations} onChange={setDisableAnimations} />
+            <Checkbox label="Reduce Motion" checked={reduceMotion} onChange={setReduceMotion} />
+          </div>
+        </div>
+      </GlassPanel>
+    </div>
+  );
+
+  const renderFocusSection = () => (
+    <GlassPanel style={{ padding: '20px' }}>
+      <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 16px 0', fontSize: '1.05rem', fontWeight: 600 }}>
+        <Clock size={18} /> Focus & Audio Defaults
+      </h2>
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gap: '16px' }}>
+        <div>
+          <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Pomodoro (min)</label>
+          <input type="number" className="glass-input" value={defaultPomodoroLength} onChange={(e) => setDefaultPomodoroLength(parseInt(e.target.value, 10) || 25)} min="1" max="120" />
+        </div>
+        <div>
+          <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Short Break (min)</label>
+          <input type="number" className="glass-input" value={defaultShortBreakLength} onChange={(e) => setDefaultShortBreakLength(parseInt(e.target.value, 10) || 5)} min="1" max="30" />
+        </div>
+        <div>
+          <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Long Break (min)</label>
+          <input type="number" className="glass-input" value={defaultLongBreakLength} onChange={(e) => setDefaultLongBreakLength(parseInt(e.target.value, 10) || 15)} min="1" max="60" />
+        </div>
       </div>
+    </GlassPanel>
+  );
+
+  const renderRegionSection = () => (
+    <GlassPanel style={{ padding: '20px' }}>
+      <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 14px 0', fontSize: '1.05rem', fontWeight: 600 }}>
+        <Thermometer size={18} /> Region & Units
+      </h2>
+      <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+        Temperature Unit
+      </label>
+      {isMobile ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={() => setTempUnit('celsius')}
+            className={`glass-button ${tempUnit === 'celsius' ? 'primary' : ''}`}
+            style={{ width: '100%', minHeight: '44px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 16px' }}
+          >
+            <span>Celsius (°C)</span>
+            {tempUnit === 'celsius' && <Check size={18} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTempUnit('fahrenheit')}
+            className={`glass-button ${tempUnit === 'fahrenheit' ? 'primary' : ''}`}
+            style={{ width: '100%', minHeight: '44px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 16px' }}
+          >
+            <span>Fahrenheit (°F)</span>
+            {tempUnit === 'fahrenheit' && <Check size={18} />}
+          </button>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', gap: '8px', maxWidth: '340px' }}>
+          <button type="button" onClick={() => setTempUnit('celsius')} className={`glass-button ${tempUnit === 'celsius' ? 'primary' : ''}`} style={{ flex: 1 }}>
+            Celsius (°C)
+          </button>
+          <button type="button" onClick={() => setTempUnit('fahrenheit')} className={`glass-button ${tempUnit === 'fahrenheit' ? 'primary' : ''}`} style={{ flex: 1 }}>
+            Fahrenheit (°F)
+          </button>
+        </div>
+      )}
+    </GlassPanel>
+  );
+
+  const renderVaultSection = () => (
+    <GlassPanel style={{ padding: '20px' }}>
+      <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 8px 0', fontSize: '1.05rem', fontWeight: 600 }}>
+        <FolderOpen size={18} /> Notes & Local Vault
+      </h2>
+      <p style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', margin: '0 0 16px 0' }}>
+        Notes are stored as plain <code>.md</code> files on disk alongside wiki-links and interactive mind map frontmatter.
+      </p>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!vaultPathInput.trim()) return;
+          await setVaultRoot(vaultPathInput.trim());
+          useSettingsStore.setState({ vaultRoot: vaultPathInput.trim() });
+          toast('Vault path updated', 'success');
+        }}
+        style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}
+      >
+        <input
+          type="text"
+          className="glass-input"
+          value={vaultPathInput}
+          onChange={(e) => setVaultPathInput(e.target.value)}
+          placeholder="AURA Notes"
+          style={{ flex: 1, minWidth: '220px' }}
+        />
+        <button type="submit" className="glass-button primary">
+          Save Vault Folder
+        </button>
+      </form>
+    </GlassPanel>
+  );
+
+  const renderSyncSection = () => (
+    <GlassPanel style={{ padding: '20px' }}>
+      <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', justifyContent: 'space-between', alignItems: isMobile ? 'stretch' : 'center', marginBottom: '14px', gap: '10px' }}>
+        <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0, fontSize: '1.05rem', fontWeight: 600 }}>
+          <Cloud size={18} /> Synchronization & Cloud Sync
+        </h2>
+        <div
+          className="sync-mode-selector"
+          style={{
+            display: 'flex',
+            background: 'var(--surface-2, var(--glass-bg))',
+            borderRadius: 'var(--shape-radius-sm, 7px)',
+            border: '1px solid var(--border-color, var(--glass-border))',
+            padding: '3px',
+            gap: '4px',
+            width: isMobile ? '100%' : 'auto',
+          }}
+        >
+          <button
+            type="button"
+            className={`glass-button ${syncMode === 'local-only' ? 'primary' : ''}`}
+            style={{ padding: '6px 12px', fontSize: '0.82rem', border: 'none', minBlockSize: '32px', flex: 1, justifyContent: 'center' }}
+            onClick={() => setSyncMode('local-only')}
+          >
+            <HardDrive size={14} /> Local Only
+          </button>
+          <button
+            type="button"
+            className={`glass-button ${syncMode === 'google-drive' ? 'primary' : ''}`}
+            style={{ padding: '6px 12px', fontSize: '0.82rem', border: 'none', minBlockSize: '32px', flex: 1, justifyContent: 'center' }}
+            onClick={() => setSyncMode('google-drive')}
+          >
+            <Cloud size={14} /> Google Drive (PKCE)
+          </button>
+        </div>
+      </div>
+
+      <p style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', margin: '0 0 16px 0' }}>
+        {syncMode === 'google-drive'
+          ? 'Bi-directional delta synchronization targeting your private Google Drive app folder with non-destructive 3-way conflict resolution.'
+          : 'Local-first architecture. All data remains exclusively on this device. Switch to Google Drive to synchronize across desktop and mobile.'}
+      </p>
+
+      {syncMode === 'google-drive' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '18px' }}>
+          {userEmail ? (
+            <div style={{ background: 'var(--surface-2, var(--glass-hover))', border: '1px solid var(--border-color, var(--glass-border))', borderRadius: 'var(--shape-radius, 10px)', padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: 'var(--surface-3, rgba(99, 102, 241, 0.2))', color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>
+                    {userDisplayName ? userDisplayName[0].toUpperCase() : 'G'}
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>{userDisplayName || 'Google Account'}</div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{userEmail}</div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button type="button" className="glass-button primary" onClick={() => syncNow()} disabled={syncStatus === 'syncing'}>
+                    <RefreshCw size={14} style={syncStatus === 'syncing' ? { animation: 'spin 1.5s linear infinite' } : undefined} />
+                    {syncStatus === 'syncing' ? 'Syncing...' : 'Sync Now'}
+                  </button>
+                  <button type="button" className="glass-button" style={{ color: 'var(--danger)' }} onClick={() => disableDriveSync()}>
+                    Disconnect
+                  </button>
+                </div>
+              </div>
+
+              {quotaTotalBytes > 0 && (
+                <div>
+                  <div className="tabular-nums" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                    <span>Drive Storage Quota</span>
+                    <span>{(quotaUsageBytes / (1024 * 1024 * 1024)).toFixed(2)} GB of {(quotaTotalBytes / (1024 * 1024 * 1024)).toFixed(2)} GB used</span>
+                  </div>
+                  <div style={{ width: '100%', height: '6px', background: 'rgba(148,163,184,0.18)', borderRadius: '3px', overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${Math.min(100, Math.round((quotaUsageBytes / quotaTotalBytes) * 100))}%`, background: 'var(--accent-primary)' }} />
+                  </div>
+                </div>
+              )}
+
+              {lastSyncedAt && (
+                <div className="tabular-nums" style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                  Last synchronized: {new Date(lastSyncedAt).toLocaleString()}
+                </div>
+              )}
+              {isMeteredPaused && (
+                <div style={{ fontSize: '0.78rem', color: 'var(--warning)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <WifiOff size={14} /> Large attachments paused on metered network.
+                </div>
+              )}
+              {syncError && (
+                <div style={{ fontSize: '0.8rem', color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <AlertTriangle size={14} /> {syncError}
+                </div>
+              )}
+            </div>
+          ) : isAuthorizing ? (
+            <div style={{ background: 'var(--surface-2, var(--glass-hover))', border: '1px solid var(--accent-primary)', borderRadius: 'var(--shape-radius, 10px)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <RefreshCw size={20} style={{ animation: 'spin 1.5s linear infinite', color: 'var(--accent-primary)' }} />
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>Waiting for Google Authorization...</div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    Sign in with your Google Account and grant Drive permissions in the opened browser window.
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {authUrl && (
+                  <>
+                    <button type="button" className="glass-button" onClick={() => oAuthManager.openAuthUrl(authUrl)}>
+                      <ExternalLink size={14} /> Re-open Sign-In Page
+                    </button>
+                    <button type="button" className="glass-button" onClick={() => handleCopyAuthUrl(authUrl)}>
+                      {copiedLink ? <Check size={14} style={{ color: 'var(--success)' }} /> : <Copy size={14} />}
+                      {copiedLink ? 'Copied Link!' : 'Copy Link'}
+                    </button>
+                  </>
+                )}
+                <button type="button" className="glass-button" onClick={() => cancelOAuthFlow()}>Cancel</button>
+              </div>
+
+              <div style={{ borderTop: '1px solid var(--border-color, var(--glass-border))', paddingTop: '12px' }}>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                  Browser stuck on <strong>127.0.0.1 refused to connect</strong>? Copy the full URL from your browser address bar below:
+                </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input type="text" className="glass-input" placeholder="Paste http://127.0.0.1:42813/oauth2callback?code=... or code" value={manualCodeInput} onChange={(e) => setManualCodeInput(e.target.value)} />
+                  <button type="button" className="glass-button primary" onClick={handleSubmitManualCode} disabled={isSubmittingCode}>
+                    {isSubmittingCode ? 'Connecting...' : 'Complete Sign-In'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div style={{ background: 'var(--surface-2, var(--glass-hover))', border: '1px solid var(--border-color, var(--glass-border))', borderRadius: 'var(--shape-radius, 10px)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Cloud size={16} color="var(--accent-primary)" /> Connect Google Drive
+                  </div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                    Authorize AURA to synchronize your markdown notes, tasks, habits, and settings with your private Google Drive app folder.
+                  </div>
+                </div>
+                <button type="button" className="glass-button primary" onClick={() => initiateOAuthFlow()}>
+                  <LogIn size={15} /> Sign in with Google
+                </button>
+              </div>
+
+              {syncError && (
+                <div style={{ fontSize: '0.82rem', color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(239, 68, 68, 0.1)', padding: '8px 12px', borderRadius: '7px' }}>
+                  <AlertTriangle size={15} />
+                  <div style={{ flex: 1 }}>{syncError}</div>
+                  <button type="button" className="glass-button" onClick={() => initiateOAuthFlow()}>Retry</button>
+                </div>
+              )}
+
+              <div>
+                <button
+                  type="button"
+                  style={{ background: 'none', border: 'none', color: 'var(--accent-primary)', cursor: 'pointer', fontSize: '0.8rem', padding: 0, textDecoration: 'underline' }}
+                  onClick={() => setShowManualCodeEntry(!showManualCodeEntry)}
+                >
+                  {showManualCodeEntry ? 'Hide manual code entry' : 'Trouble signing in? Enter authorization code or URL manually'}
+                </button>
+
+                {showManualCodeEntry && (
+                  <div style={{ marginTop: '8px', display: 'flex', gap: '8px' }}>
+                    <input type="text" className="glass-input" placeholder="Paste http://127.0.0.1:42813/oauth2callback?code=... or authorization code" value={manualCodeInput} onChange={(e) => setManualCodeInput(e.target.value)} />
+                    <button type="button" className="glass-button primary" onClick={handleSubmitManualCode} disabled={isSubmittingCode}>
+                      {isSubmittingCode ? 'Connecting...' : 'Submit'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Custom OAuth Credentials */}
+          <div style={{ background: 'var(--surface-2, var(--glass-hover))', border: '1px solid var(--border-color, var(--glass-border))', borderRadius: 'var(--shape-radius, 10px)', padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ fontWeight: 600, fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Key size={15} /> Google Cloud OAuth 2.0 Credentials (PKCE)
+              </div>
+              <button type="button" className="glass-button" style={{ fontSize: '0.78rem', padding: '4px 10px', minBlockSize: '30px' }} onClick={() => setShowSetupGuide(!showSetupGuide)}>
+                <HelpCircle size={13} /> {showSetupGuide ? 'Hide Setup Guide' : 'Google Cloud Setup Guide (3 mins)'}
+              </button>
+            </div>
+
+            {!customClientId && (
+              <div style={{ fontSize: '0.8rem', color: 'var(--warning)', background: 'rgba(234, 179, 8, 0.1)', padding: '9px 12px', borderRadius: '7px', lineHeight: 1.4, display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
+                <span>
+                  <strong>Google Cloud Client ID Required:</strong> AURA does not ship with centralized shared credentials. Enter your own Google Cloud Console OAuth 2.0 Client ID below.
+                </span>
+              </div>
+            )}
+
+            {showSetupGuide && (
+              <div style={{ background: 'rgba(0, 0, 0, 0.25)', border: '1px solid var(--border-color)', borderRadius: '7px', padding: '12px', fontSize: '0.8rem', lineHeight: 1.55, color: 'var(--text-secondary)' }}>
+                <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>How to create your free Google Cloud OAuth 2.0 Client ID:</div>
+                <ol style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <li>Open <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer" style={{ color: 'var(--accent-primary)' }}>Google Cloud Console</a> and create a project.</li>
+                  <li>Enable <strong>Google Drive API</strong> under APIs &amp; Services.</li>
+                  <li>Configure OAuth Consent Screen (<code>.../auth/drive.file</code> scope) and add your email as a Test User.</li>
+                  <li>Create OAuth client ID (Desktop App or Web application) with redirect URI <code>http://127.0.0.1:42813/oauth2callback</code>.</li>
+                  <li>Copy your <code>.apps.googleusercontent.com</code> Client ID below.</li>
+                </ol>
+                <div style={{ marginTop: '8px', fontSize: '0.76rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Lock size={12} /> <strong>Security (RFC 8252 PKCE):</strong> SHA-256 S256 code verifiers generated locally; no client secret stored.
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <input type="text" className="glass-input" placeholder="e.g. 123456789012-abcde...apps.googleusercontent.com" value={customClientIdInput} onChange={(e) => setCustomClientIdInput(e.target.value)} />
+              <button type="button" className="glass-button" style={{ whiteSpace: 'nowrap' }} onClick={handleSaveCustomClientId}>
+                Save Client ID
+              </button>
+            </div>
+            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+              {customClientId && customClientId.endsWith('.apps.googleusercontent.com') ? (
+                <span style={{ color: 'var(--success)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <Check size={13} /> Active OAuth Client ID configured.
+                </span>
+              ) : (
+                'RFC 8252 PKCE compatible.'
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <Checkbox
+              label="Pause large attachments on metered / mobile connections"
+              checked={pauseLargeAttachmentsOnMetered}
+              onChange={setPauseLargeAttachmentsOnMetered}
+            />
+            {pauseLargeAttachmentsOnMetered && (
+              <Slider
+                label="Attachment Size Limit (MB)"
+                value={meteredAttachmentThresholdMB}
+                min={5}
+                max={100}
+                step={5}
+                formatValue={(v) => `${v} MB`}
+                onChange={setMeteredAttachmentThresholdMB}
+              />
+            )}
+          </div>
+
+          {conflicts.length > 0 && (
+            <div style={{ background: 'rgba(249, 115, 22, 0.12)', border: '1px solid rgba(249, 115, 22, 0.3)', borderRadius: '8px', padding: '12px' }}>
+              <div style={{ fontWeight: 600, color: '#f97316', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <AlertTriangle size={15} /> Active File Conflicts ({conflicts.length})
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {conflicts.map((conflict) => (
+                  <div key={conflict.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', background: 'rgba(0,0,0,0.2)', padding: '6px 10px', borderRadius: '6px' }}>
+                    <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div>Original: {conflict.originalPath}</div>
+                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>Preserved: {conflict.conflictPath}</div>
+                    </div>
+                    <button type="button" className="glass-button" onClick={() => resolveConflict(conflict.id)}>Dismiss</button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Portable Workspace Packages */}
+      <div style={{ borderTop: '1px solid var(--border-color, var(--glass-border))', paddingTop: '16px', marginTop: '8px' }}>
+        <h3 style={{ fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 6px 0' }}>
+          <Package size={16} /> Portable Workspace Packages (.zip / .aura-sync)
+        </h3>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', margin: '0 0 12px 0' }}>
+          Export or import your complete workspace (Markdown notes, tasks, habits, journal, and settings) in a verified self-contained archive.
+        </p>
+
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ width: '240px' }}>
+            <Select
+              ariaLabel="Package Export Format"
+              value={packageExportFormat}
+              onChange={(val) => setPackageExportFormat(val as 'zip' | 'aura-sync')}
+              options={[
+                { value: 'zip', label: 'Standard ZIP (.zip)' },
+                { value: 'aura-sync', label: 'AURA Sync (.aura-sync)' },
+              ]}
+            />
+          </div>
+
+          <button type="button" className="glass-button primary" onClick={handleExportAuraPackage} disabled={isExportingPackage}>
+            <Download size={15} /> {isExportingPackage ? 'Exporting...' : `Export Workspace (${packageExportFormat === 'zip' ? '.zip' : '.aura-sync'})`}
+          </button>
+          <button type="button" className="glass-button" onClick={() => auraFileInputRef.current?.click()}>
+            <Upload size={15} /> Import Package (.zip / .aura-sync)
+          </button>
+          <input
+            type="file"
+            accept=".zip,.aura-sync,application/zip,application/x-zip-compressed,application/octet-stream,*/*"
+            style={{ display: 'none' }}
+            ref={auraFileInputRef}
+            onChange={handleAuraPackageSelected}
+          />
+        </div>
+      </div>
+    </GlassPanel>
+  );
+
+  const renderDataSection = () => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <GlassPanel style={{ padding: '20px' }}>
+        <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 8px 0', fontSize: '1.05rem', fontWeight: 600 }}>
+          <Database size={18} /> Browser Storage & Reset
+        </h2>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', margin: '0 0 14px 0' }}>
+          Direct raw JSON database export or application factory reset.
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: '10px', flexWrap: 'wrap' }}>
+          <button type="button" className="glass-button" onClick={handleExport}>
+            <Download size={15} /> Export Raw JSON
+          </button>
+          <button type="button" className="glass-button" onClick={() => fileInputRef.current?.click()}>
+            <Upload size={15} /> Import Raw JSON
+          </button>
+          <button type="button" className="glass-button" style={{ color: 'var(--warning)' }} onClick={handleClearData}>
+            <RotateCcw size={15} /> Clear Data
+          </button>
+          <button type="button" className="glass-button" style={{ color: 'var(--danger)' }} onClick={handleResetApp}>
+            <AlertTriangle size={15} /> Reset App
+          </button>
+          <input
+            type="file"
+            accept=".json,.zip,.aura-sync,application/json,application/zip,application/x-zip-compressed,application/octet-stream"
+            style={{ display: 'none' }}
+            ref={fileInputRef}
+            onChange={handleImport}
+          />
+        </div>
+      </GlassPanel>
+
+      <GlassPanel style={{ padding: '20px' }}>
+        <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 14px 0', fontSize: '1.05rem', fontWeight: 600 }}>
+          <Keyboard size={18} /> Keyboard Shortcuts
+        </h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px', fontSize: '0.84rem' }}>
+          {[
+            ['Command Palette', 'Ctrl / Cmd + K'],
+            ['Cycle Note Mode', 'Ctrl / Cmd + E'],
+            ['Note Fullscreen', 'F11 / Ctrl+Shift+F'],
+            ['Switch Focus Space', 'Ctrl / Cmd + 1..3'],
+          ].map(([label, keys]) => (
+            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: 'var(--surface-2, var(--glass-bg))', borderRadius: '7px', border: '1px solid var(--border-color, var(--glass-border))' }}>
+              <span style={{ color: 'var(--text-secondary)' }}>{label}</span>
+              <kbd style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', background: 'var(--surface-3, rgba(255,255,255,0.06))', padding: '2px 6px', borderRadius: '4px' }}>
+                {keys}
+              </kbd>
+            </div>
+          ))}
+        </div>
+      </GlassPanel>
+    </div>
+  );
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', height: '100%', minHeight: 0 }}>
+      <header
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          paddingBottom: '12px',
+          borderBottom: '1px solid var(--border-color, var(--glass-border))',
+          flexShrink: 0,
+        }}
+      >
+        <SettingsIcon size={20} style={{ color: 'var(--accent-primary)' }} />
+        <h1 style={{ fontSize: isMobile ? '1.35rem' : '1.5rem', margin: 0, fontWeight: 600 }}>Settings</h1>
+      </header>
+
+      {isMobile ? (
+        <>
+          <div
+            role="tablist"
+            aria-label="Settings Categories"
+            style={{
+              display: 'flex',
+              gap: '8px',
+              overflowX: 'auto',
+              paddingBottom: '4px',
+              scrollbarWidth: 'none',
+              WebkitOverflowScrolling: 'touch',
+              flexShrink: 0,
+            }}
+          >
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'sync', label: 'Sync & Cloud' },
+              { id: 'appearance', label: 'Appearance' },
+              { id: 'focus', label: 'Focus & Timer' },
+              { id: 'region', label: 'Region & Units' },
+              { id: 'data', label: 'Data & Backup' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={mobileSubpage === tab.id}
+                onClick={() => setMobileSubpage(tab.id as typeof mobileSubpage)}
+                className={`glass-button ${mobileSubpage === tab.id ? 'primary' : ''}`}
+                style={{
+                  fontSize: '0.8rem',
+                  padding: '6px 12px',
+                  whiteSpace: 'nowrap',
+                  borderRadius: '999px',
+                  minHeight: '36px',
+                  flexShrink: 0,
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px', paddingBottom: '28px' }}>
+            {mobileSubpage !== 'all' && (
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="glass-button"
+                  style={{ minBlockSize: '36px', fontSize: '0.82rem' }}
+                  onClick={() => setMobileSubpage('all')}
+                >
+                  <ArrowLeft size={14} /> All Settings
+                </button>
+              </div>
+            )}
+            {mobileSubpage === 'all' && renderProfileSection()}
+            {(mobileSubpage === 'all' || mobileSubpage === 'appearance') && renderAppearanceSection()}
+            {(mobileSubpage === 'all' || mobileSubpage === 'focus') && renderFocusSection()}
+            {(mobileSubpage === 'all' || mobileSubpage === 'region') && renderRegionSection()}
+            {mobileSubpage === 'all' && renderVaultSection()}
+            {(mobileSubpage === 'all' || mobileSubpage === 'sync') && renderSyncSection()}
+            {(mobileSubpage === 'all' || mobileSubpage === 'data') && renderDataSection()}
+          </div>
+        </>
+      ) : (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '230px minmax(0, 1fr)',
+            gap: '20px',
+            flex: 1,
+            minHeight: 0,
+          }}
+        >
+          <nav
+            aria-label="Settings Navigation"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+              paddingRight: '8px',
+              borderRight: '1px solid var(--border-color, var(--glass-border))',
+            }}
+          >
+            {desktopCategories.map((cat) => {
+              const Icon = cat.icon;
+              const isSelected = desktopCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  className={`aura-nav-item ${isSelected ? 'is-active' : ''}`}
+                  aria-current={isSelected ? 'page' : undefined}
+                  onClick={() => setDesktopCategory(cat.id)}
+                >
+                  <Icon size={16} strokeWidth={1.75} />
+                  <span>{cat.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div style={{ overflowY: 'auto', minHeight: 0, paddingBottom: '28px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {desktopCategory === 'profile' && renderProfileSection()}
+            {desktopCategory === 'appearance' && renderAppearanceSection()}
+            {desktopCategory === 'focus' && (
+              <>
+                {renderFocusSection()}
+                {renderRegionSection()}
+              </>
+            )}
+            {desktopCategory === 'vault' && renderVaultSection()}
+            {desktopCategory === 'sync' && renderSyncSection()}
+            {desktopCategory === 'data' && renderDataSection()}
+          </div>
+        </div>
+      )}
 
       {/* Dry-Run Diff Preview Modal */}
       {isImportModalOpen && importDiff && (

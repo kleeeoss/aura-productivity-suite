@@ -14,7 +14,9 @@ export const DashboardCustomizer: React.FC<DashboardCustomizerProps> = ({ isOpen
 
   if (!isOpen) return null;
 
-  const sortedWidgets = [...dashboardWidgets].sort((a, b) => a.order - b.order);
+  const sortedWidgets = [...dashboardWidgets]
+    .filter((w) => w.id !== 'clock' && w.id !== 'quote')
+    .sort((a, b) => a.order - b.order);
 
   return (
     <div

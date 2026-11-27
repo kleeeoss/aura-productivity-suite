@@ -2,7 +2,13 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import type { MindMapNode, MindMapLayoutMetadata } from '../types';
 import { markdownToMindMap, extractWikiLink } from './markdownToMindMap';
 import { mindMapToMarkdown } from './mindMapToMarkdown';
-import { computeMindMapLayout, type ComputedNode, type LayoutResult } from './layoutEngine';
+import {
+  computeMindMapLayout,
+  computeFitViewport,
+  wrapNodeText,
+  type ComputedNode,
+  type LayoutResult,
+} from './layoutEngine';
 import {
   ZoomIn,
   ZoomOut,
@@ -155,13 +161,54 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
     }
   };
 
-  // Viewport centering on initial render
+  const handleFitView = useCallback(() => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const fitted = computeFitViewport(layout.bounds, rect.width, rect.height, 56);
+    setZoom(fitted.zoom);
+    setPan(fitted.pan);
+  }, [layout.bounds]);
+
+  // Auto-fit viewport on initial load, note switch, or when container first gets layout dimensions
+  const noteSwitchKey = useMemo(() => `${noteTitle}::${tree.id}::${tree.children.length}`, [noteTitle, tree.id, tree.children.length]);
+  const lastFittedNoteKeyRef = useRef<string | null>(null);
+  const externalContentSwitchRef = useRef(true);
+
   useEffect(() => {
-    if (containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      setPan({ x: rect.width / 2, y: rect.height / 2 });
+    if (lastCommittedMarkdownRef.current === content) return;
+    externalContentSwitchRef.current = true;
+    lastFittedNoteKeyRef.current = null;
+  }, [content, noteTitle]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const tryAutoFit = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      if (lastFittedNoteKeyRef.current === noteSwitchKey && !externalContentSwitchRef.current) return;
+      const fitted = computeFitViewport(layout.bounds, rect.width, rect.height, 56);
+      setZoom(fitted.zoom);
+      setPan(fitted.pan);
+      lastFittedNoteKeyRef.current = noteSwitchKey;
+      externalContentSwitchRef.current = false;
+    };
+
+    tryAutoFit();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(() => {
+        if (lastFittedNoteKeyRef.current !== noteSwitchKey) {
+          tryAutoFit();
+        }
+      });
+      observer.observe(el);
+      return () => observer.disconnect();
     }
-  }, []);
+  }, [noteSwitchKey, layout.bounds]);
 
   // -------------------------------------------------------------
   // Pan and Zoom Controls
@@ -192,26 +239,6 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
       const rect = containerRef.current.getBoundingClientRect();
       setPan({ x: rect.width / 2, y: rect.height / 2 });
     }
-  };
-
-  const handleFitView = () => {
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const bounds = layout.bounds;
-    const padding = 80;
-
-    const scaleX = (rect.width - padding) / Math.max(bounds.width, 200);
-    const scaleY = (rect.height - padding) / Math.max(bounds.height, 200);
-    const fitScale = Math.min(2.0, Math.max(0.3, Math.min(scaleX, scaleY)));
-
-    const centerX = bounds.minX + bounds.width / 2;
-    const centerY = bounds.minY + bounds.height / 2;
-
-    setZoom(fitScale);
-    setPan({
-      x: rect.width / 2 - centerX * fitScale,
-      y: rect.height / 2 - centerY * fitScale,
-    });
   };
 
   const handleAutoLayout = () => {
@@ -1057,19 +1084,35 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                         }}
                       />
                     </foreignObject>
-                  ) : (
-                    <text
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      fill={textColor}
-                      fontSize={isRoot ? 15 : isBranch ? 13 : 12}
-                      fontWeight={isRoot ? 700 : isBranch ? 600 : 400}
-                      fontFamily="var(--font-display, var(--font-body, sans-serif))"
-                      style={{ pointerEvents: 'none' }}
-                    >
-                      {node.text.length > 28 ? `${node.text.slice(0, 26)}...` : node.text}
-                    </text>
-                  )}
+                  ) : (() => {
+                    const wrappedLines = node.lines && node.lines.length > 0
+                      ? node.lines
+                      : wrapNodeText(node.text, isRoot ? 22 : 24);
+                    const fontSize = isRoot ? 15 : isBranch ? 13 : 12;
+                    const lineHeight = isRoot ? 19 : isBranch ? 16 : 15;
+                    const firstLineOffset = -((wrappedLines.length - 1) * lineHeight) / 2;
+                    return (
+                      <text
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fill={isRoot ? 'var(--text-on-accent, #ffffff)' : textColor}
+                        fontSize={fontSize}
+                        fontWeight={isRoot ? 700 : isBranch ? 600 : 400}
+                        fontFamily="var(--font-display, var(--font-body, sans-serif))"
+                        style={{ pointerEvents: 'none' }}
+                      >
+                        {wrappedLines.map((line, lineIdx) => (
+                          <tspan
+                            key={lineIdx}
+                            x="0"
+                            dy={lineIdx === 0 ? firstLineOffset : lineHeight}
+                          >
+                            {line}
+                          </tspan>
+                        ))}
+                      </text>
+                    );
+                  })()}
 
                   {/* [[Wiki-link]] Pill / Indicator */}
                   {node.wikiLink && !isEditing && (
@@ -1093,7 +1136,7 @@ export const MindMapCanvas: React.FC<MindMapCanvasProps> = ({
                         fontSize="9"
                         fontWeight="bold"
                       >
-                        🔗
+                        [[
                       </text>
                     </g>
                   )}

@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
-import { Info, Lightbulb, AlertTriangle, AlertOctagon } from 'lucide-react';
+import { Info, Lightbulb, AlertTriangle, AlertOctagon, Link2 } from 'lucide-react';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { toggleTaskInMarkdown } from '../utils/markdownUtils';
 
@@ -109,7 +109,8 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
                     }
                   }}
                 >
-                  🔗 {children}
+                  <Link2 size={12} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{children}</span>
                 </span>
               );
             }

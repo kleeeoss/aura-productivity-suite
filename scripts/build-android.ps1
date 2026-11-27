@@ -249,11 +249,17 @@ if (Test-Path "src-tauri/gen/android") {
     Write-Host "[OK] Configured $localPropsPath" -ForegroundColor Green
 }
 
-# 9. Ensure NDK scripts are patched for Windows path whitespace/hyphens
+# 9. Ensure NDK scripts and Android native shell are patched
 if (Test-Path "scripts/patch-ndk.cjs") {
     node scripts/patch-ndk.cjs
     if ($LASTEXITCODE -ne 0) {
         Write-Error "NDK script patching failed (exit code $LASTEXITCODE)."
+    }
+}
+if (Test-Path "scripts/patch-android-shell.cjs") {
+    node scripts/patch-android-shell.cjs
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "Android shell patching failed (exit code $LASTEXITCODE)."
     }
 }
 

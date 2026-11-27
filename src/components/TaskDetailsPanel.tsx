@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Calendar, Clock, Tag as TagIcon, AlignLeft, CheckSquare, Plus, Trash2, Palette } from 'lucide-react';
 import { useTaskStore, type Task } from '../store/useTaskStore';
+import { Select, Checkbox } from './ui';
 
 interface TaskDetailsPanelProps {
   taskId: string | null;
@@ -152,16 +153,16 @@ const TaskDetailsPanel: React.FC<TaskDetailsPanelProps> = ({ taskId, onClose }) 
               />
 
               <div style={{ color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}><TagIcon size={16} /> Priority</div>
-              <select 
-                className="glass-input" 
-                style={{ padding: '4px 8px' }}
+              <Select
+                ariaLabel="Task Priority"
                 value={task.priority}
-                onChange={(e) => handleUpdate({ priority: e.target.value as any })}
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-              </select>
+                onChange={(val) => handleUpdate({ priority: val as Task['priority'] })}
+                options={[
+                  { value: 'low', label: 'Low' },
+                  { value: 'medium', label: 'Medium' },
+                  { value: 'high', label: 'High' },
+                ]}
+              />
               
               <div style={{ color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}><Palette size={16} /> Color</div>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -198,17 +199,16 @@ const TaskDetailsPanel: React.FC<TaskDetailsPanelProps> = ({ taskId, onClose }) 
               
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
                 {(task.subtasks || []).map(subtask => (
-                  <div key={subtask.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', background: 'var(--glass-bg)', padding: '8px 12px', borderRadius: '8px' }}>
-                    <input 
-                      type="checkbox" 
-                      checked={subtask.completed} 
-                      onChange={() => toggleSubtask(subtask.id)} 
-                      style={{ cursor: 'pointer', flexShrink: 0 }}
+                  <div key={subtask.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', background: 'var(--surface-2, var(--glass-bg))', padding: '8px 12px', borderRadius: 'var(--shape-radius-sm, 7px)', border: '1px solid var(--border-color, var(--glass-border))' }}>
+                    <Checkbox
+                      checked={subtask.completed}
+                      onChange={() => toggleSubtask(subtask.id)}
+                      ariaLabel={`Toggle subtask ${subtask.title}`}
                     />
                     <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word', overflowWrap: 'break-word', textDecoration: subtask.completed ? 'line-through' : 'none', color: subtask.completed ? 'var(--text-secondary)' : 'var(--text-primary)' }}>
                       {subtask.title}
                     </span>
-                    <button className="glass-button" onClick={() => deleteSubtask(subtask.id)} style={{ padding: '4px', border: 'none', background: 'transparent', color: 'var(--danger)', flexShrink: 0 }}>
+                    <button type="button" className="glass-button" onClick={() => deleteSubtask(subtask.id)} style={{ padding: '4px', minBlockSize: '30px', border: 'none', background: 'transparent', color: 'var(--danger)', flexShrink: 0 }} aria-label={`Delete subtask ${subtask.title}`}>
                       <Trash2 size={14} />
                     </button>
                   </div>
