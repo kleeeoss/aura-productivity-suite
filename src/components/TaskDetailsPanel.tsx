@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Calendar, Clock, Tag as TagIcon, AlignLeft, CheckSquare, Plus, Trash2, Palette } from 'lucide-react';
 import { useTaskStore, type Task } from '../store/useTaskStore';
@@ -12,64 +12,118 @@ const TaskDetailsPanel: React.FC<TaskDetailsPanelProps> = ({ taskId, onClose }) 
   const { tasks, updateTask } = useTaskStore();
   const [newSubtask, setNewSubtask] = useState('');
   
-  const task = tasks.find(t => t.id === taskId);
+  const task = tasks.find(t => !t.deletedAt && t.id === taskId);
 
-  if (!taskId || !task) return null;
+  useEffect(() => {
+    if (!taskId) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [taskId, onClose]);
 
   const handleUpdate = (updates: Partial<Task>) => {
+    if (!task) return;
     updateTask(task.id, updates);
   };
 
   const addSubtask = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newSubtask.trim()) return;
+    if (!task || !newSubtask.trim()) return;
     const subtasks = [...(task.subtasks || []), { id: crypto.randomUUID(), title: newSubtask, completed: false }];
     handleUpdate({ subtasks });
     setNewSubtask('');
   };
 
   const toggleSubtask = (id: string) => {
+    if (!task) return;
     const subtasks = (task.subtasks || []).map(s => s.id === id ? { ...s, completed: !s.completed } : s);
     handleUpdate({ subtasks });
   };
 
   const deleteSubtask = (id: string) => {
+    if (!task) return;
     const subtasks = (task.subtasks || []).filter(s => s.id !== id);
     handleUpdate({ subtasks });
   };
 
   return (
     <AnimatePresence>
+      {Boolean(taskId && task) && task && (
+        <>
+          <motion.div
+            key="task-details-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="task-details-backdrop"
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(0, 0, 0, 0.5)',
+          backdropFilter: 'blur(4px)',
+          WebkitBackdropFilter: 'blur(4px)',
+          zIndex: 49,
+        }}
+      />
       <motion.div
+        key={`task-details-${task.id}`}
         initial={{ x: '100%', opacity: 0 }}
         animate={{ x: 0, opacity: 1 }}
         exit={{ x: '100%', opacity: 0 }}
         transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+        className="task-details-panel"
         style={{
           position: 'fixed',
           top: 0,
           right: 0,
           bottom: 0,
           width: '400px',
-          background: 'var(--bg-primary)',
+          maxWidth: '100vw',
+          background: 'var(--drawer-bg, rgba(15, 23, 42, 0.98))',
+          backdropFilter: 'blur(24px)',
+          WebkitBackdropFilter: 'blur(24px)',
           borderLeft: '1px solid var(--glass-border)',
-          zIndex: 100,
-          boxShadow: '-10px 0 30px rgba(0,0,0,0.1)',
+          zIndex: 50,
+          boxShadow: '-12px 0 36px rgba(0, 0, 0, 0.45)',
           display: 'flex',
           flexDirection: 'column',
           overflowY: 'auto'
         }}
       >
-        <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '24px', height: '100%' }}>
+        <div 
+          style={{ 
+            padding: '20px', 
+            paddingTop: 'max(20px, env(safe-area-inset-top, 0px))',
+            paddingBottom: 'max(84px, env(safe-area-inset-bottom, 0px))',
+            display: 'flex', 
+            flexDirection: 'column', 
+            gap: '20px', 
+            minHeight: '100%' 
+          }}
+        >
           
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
             <input 
               value={task.title}
               onChange={(e) => handleUpdate({ title: e.target.value })}
-              style={{ fontSize: '1.5rem', fontWeight: 'bold', background: 'transparent', border: 'none', color: 'var(--text-primary)', outline: 'none', width: '100%' }}
+              style={{ fontSize: '1.4rem', fontWeight: 'bold', background: 'transparent', border: 'none', color: 'var(--text-primary)', outline: 'none', width: '100%' }}
+              aria-label="Task Title"
             />
-            <button className="glass-button" onClick={onClose} style={{ padding: '8px', border: 'none', background: 'transparent' }}>
-              <X size={20} />
+            <button 
+              className="glass-button" 
+              onClick={onClose} 
+              style={{ padding: '8px', minWidth: '44px', minHeight: '44px', border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+              aria-label="Close task details"
+            >
+              <X size={22} />
             </button>
           </div>
 
@@ -149,12 +203,12 @@ const TaskDetailsPanel: React.FC<TaskDetailsPanelProps> = ({ taskId, onClose }) 
                       type="checkbox" 
                       checked={subtask.completed} 
                       onChange={() => toggleSubtask(subtask.id)} 
-                      style={{ cursor: 'pointer' }}
+                      style={{ cursor: 'pointer', flexShrink: 0 }}
                     />
-                    <span style={{ flex: 1, textDecoration: subtask.completed ? 'line-through' : 'none', color: subtask.completed ? 'var(--text-secondary)' : 'var(--text-primary)' }}>
+                    <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word', overflowWrap: 'break-word', textDecoration: subtask.completed ? 'line-through' : 'none', color: subtask.completed ? 'var(--text-secondary)' : 'var(--text-primary)' }}>
                       {subtask.title}
                     </span>
-                    <button className="glass-button" onClick={() => deleteSubtask(subtask.id)} style={{ padding: '4px', border: 'none', background: 'transparent', color: 'var(--danger)' }}>
+                    <button className="glass-button" onClick={() => deleteSubtask(subtask.id)} style={{ padding: '4px', border: 'none', background: 'transparent', color: 'var(--danger)', flexShrink: 0 }}>
                       <Trash2 size={14} />
                     </button>
                   </div>
@@ -177,6 +231,8 @@ const TaskDetailsPanel: React.FC<TaskDetailsPanelProps> = ({ taskId, onClose }) 
           </div>
         </div>
       </motion.div>
+        </>
+      )}
     </AnimatePresence>
   );
 };

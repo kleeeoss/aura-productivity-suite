@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { createAuraStorage, createStoreRehydrateHandler } from '../storage/storageRegistry';
 import { useActivityStore } from './useActivityStore';
 import { calculateStreak } from '../utils/productivityMath';
 
@@ -8,6 +9,8 @@ export interface Habit {
   name: string;
   color: string;
   createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
   completedDates: string[]; // Array of YYYY-MM-DD strings
   bestStreak: number;
 }
@@ -17,6 +20,7 @@ export type Achievement = '7_day_streak' | '30_day_streak' | 'perfect_month' | '
 interface HabitState {
   habits: Habit[];
   achievements: Achievement[];
+  _hasHydrated: boolean;
   addHabit: (name: string, color: string) => void;
   deleteHabit: (id: string) => void;
   toggleHabitDate: (id: string, dateStr: string) => void;
@@ -28,21 +32,33 @@ export const useHabitStore = create<HabitState>()(
     (set) => ({
       habits: [],
       achievements: [],
+      _hasHydrated: false,
       addHabit: (name, color) => {
+        const now = new Date().toISOString();
         const newHabit: Habit = {
           id: crypto.randomUUID(),
           name,
           color,
-          createdAt: new Date().toISOString(),
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
           completedDates: [],
           bestStreak: 0,
         };
         set((state) => ({ habits: [...state.habits, newHabit] }));
       },
       deleteHabit: (id) =>
-        set((state) => ({ habits: state.habits.filter((h) => h.id !== id) })),
+        set((state) => {
+          const now = new Date().toISOString();
+          return {
+            habits: state.habits.map((h) =>
+              h.id === id ? { ...h, deletedAt: now, updatedAt: now } : h
+            ),
+          };
+        }),
       toggleHabitDate: (id, dateStr) =>
         set((state) => {
+          const now = new Date().toISOString();
           const habits = state.habits.map((h) => {
             if (h.id === id) {
               const isCompleting = !h.completedDates.includes(dateStr);
@@ -57,7 +73,7 @@ export const useHabitStore = create<HabitState>()(
               const currentStreak = calculateStreak(completedDates);
               const bestStreak = Math.max(h.bestStreak, currentStreak);
               
-              return { ...h, completedDates, bestStreak };
+              return { ...h, completedDates, bestStreak, updatedAt: now };
             }
             return h;
           });
@@ -72,6 +88,27 @@ export const useHabitStore = create<HabitState>()(
     }),
     {
       name: 'habit-storage',
+      storage: createAuraStorage(),
+      skipHydration: true,
+      partialize: (state) => {
+        const copy = { ...state };
+        delete (copy as Partial<HabitState>)._hasHydrated;
+        return copy;
+      },
+      merge: (persistedState: any, currentState) => {
+        const loadedHabits: Habit[] = (persistedState?.habits || []).map((h: any) => ({
+          ...h,
+          updatedAt: h.updatedAt || h.createdAt || new Date().toISOString(),
+          deletedAt: h.deletedAt ?? null,
+        }));
+        return {
+          ...currentState,
+          ...persistedState,
+          habits: loadedHabits,
+          _hasHydrated: true,
+        };
+      },
+      onRehydrateStorage: createStoreRehydrateHandler('useHabitStore', 'habit-storage'),
     }
   )
 );

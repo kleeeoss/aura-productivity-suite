@@ -81,20 +81,20 @@ const Journal = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', height: '100%', overflowY: 'auto', paddingBottom: '32px' }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '2.5rem', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <h1 style={{ fontSize: 'clamp(1.8rem, 5vw, 2.5rem)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '12px' }}>
             <BookOpen size={36} /> Daily Journal
           </h1>
           <p style={{ color: 'var(--text-secondary)' }}>Reflect on your day, set intentions, and track your mood.</p>
         </div>
         
-        <GlassPanel style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px 24px' }}>
+        <GlassPanel style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px 20px', minWidth: 0 }}>
           <button className="glass-button icon-only" onClick={() => navigateDate(-1)}>
             <ChevronLeft size={20} />
           </button>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '150px' }}>
-            <span style={{ fontSize: '1.2rem', fontWeight: 'bold' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '130px' }}>
+            <span style={{ fontSize: '1.1rem', fontWeight: 'bold' }}>
               {currentDate.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
             </span>
             {isToday && <span style={{ fontSize: '0.8rem', color: 'var(--accent-primary)', fontWeight: 'bold', textTransform: 'uppercase' }}>Today</span>}
@@ -105,13 +105,13 @@ const Journal = () => {
         </GlassPanel>
       </header>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '24px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '20px' }}>
         <GlassPanel style={{ display: 'flex', flexDirection: 'column', gap: '16px', borderTop: '4px solid #f59e0b' }}>
           <h2 style={{ display: 'flex', alignItems: 'center', gap: '12px', color: '#f59e0b' }}>
             <Sunrise size={24} /> Morning Prep
           </h2>
           
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px' }}>
              <div>
                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
                  <Moon size={16} /> Sleep (hrs)

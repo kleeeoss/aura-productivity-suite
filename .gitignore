@@ -11,11 +11,13 @@ Builds/
 # Tauri / Rust Artifacts
 src-tauri/target/
 src-tauri/target
+src-tauri/gen/
 Cargo.lock
 
 # Binary & Archive files
 *.exe
 *.msi
+*.apk
 *.zip
 *.tar.gz
 *.dmg
@@ -39,6 +41,7 @@ lerna-debug.log*
 .env.production.local
 
 # Editor & OS files
+.agents/
 .vscode/*
 !.vscode/extensions.json
 .idea/

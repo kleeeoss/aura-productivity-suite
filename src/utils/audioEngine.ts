@@ -81,10 +81,11 @@ class AudioEngine {
 
   public registerNoise(id: 'white' | 'brown' | 'pink') {
     if (!this.ctx) this.init();
+    if (!this.ctx) return;
     if (this.noiseSources.has(id)) return;
 
-    const bufferSize = this.ctx!.sampleRate * 2;
-    const buffer = this.ctx!.createBuffer(1, bufferSize, this.ctx!.sampleRate);
+    const bufferSize = this.ctx.sampleRate * 2;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const output = buffer.getChannelData(0);
 
     let lastOut = 0;
@@ -144,9 +145,10 @@ class AudioEngine {
 
   public registerSyntheticAmbient(id: string) {
     if (!this.ctx) this.init();
+    if (!this.ctx) return;
     if (this.ambientGains.has(id)) return;
 
-    const gain = this.ctx!.createGain();
+    const gain = this.ctx.createGain();
     gain.gain.value = 0;
     gain.connect(this.masterGain!);
     this.ambientGains.set(id, gain);

@@ -246,7 +246,7 @@ AURA is configured with a unified build matrix targeting native Windows desktop 
 
 | Feature | ⚡ Tauri v2 (Desktop) | 🌐 Web (Vite SPA) |
 | :--- | :--- | :--- |
-| **Output Location** | `Builds/Tauri/` | `Builds/Web/` |
+| **Output Location** | `Builds/Tauri/` | `dist/` |
 | **Bundle Size** | **~5 – 10 MB** | ~1 MB |
 | **RAM Footprint** | **~40 – 70 MB** | Dependent on Browser |
 | **Engine** | Native Edge WebView2 + Rust | Standard Browser |
@@ -299,13 +299,16 @@ AURA is configured with a unified build matrix targeting native Windows desktop 
 
 ### Building Releases
 ```bash
-# Build the Web SPA (outputs to Builds/Web)
-npm run dist:web
+# Build the Web SPA (outputs to dist/)
+npm run build
 
 # Build the Tauri Windows Installer & Standalone (outputs to Builds/Tauri)
 npm run dist:tauri
 
-# Build all targets sequentially
+# Build the sideloadable Android Release APK (outputs to Builds/Android)
+npm run dist:android
+
+# Build both desktop and Android targets sequentially
 npm run dist:all
 ```
 

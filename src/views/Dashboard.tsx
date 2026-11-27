@@ -229,6 +229,17 @@ const Dashboard: React.FC = () => {
   const [isCustomizerOpen, setIsCustomizerOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [activeDragId, setActiveDragId] = useState<DashboardWidgetId | null>(null);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 768 : false
+  );
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth <= 768);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const {
     tempUnit,
@@ -240,6 +251,8 @@ const Dashboard: React.FC = () => {
 
   const { tasks } = useTaskStore();
   const { habits } = useHabitStore();
+  const activeTasks = useMemo(() => tasks.filter((t) => !t.deletedAt), [tasks]);
+  const activeHabits = useMemo(() => habits.filter((h) => !h.deletedAt), [habits]);
   const { pomodorosCompletedToday, dailyFocusHours } = useFocusStore();
   const { entries } = useJournalStore();
   const { activities } = useActivityStore();
@@ -262,7 +275,7 @@ const Dashboard: React.FC = () => {
     return sortedWidgets.filter((w) => !w.visible);
   }, [sortedWidgets]);
 
-  const pendingTasks = tasks.filter((t) => t.status !== 'done');
+  const pendingTasks = activeTasks.filter((t) => t.status !== 'done');
   const pendingTasksCount = pendingTasks.length;
   const todayDateStr = toLocalDateString();
 
@@ -273,7 +286,7 @@ const Dashboard: React.FC = () => {
       a.title.toLowerCase().includes('completed')
   ).length;
 
-  const tasksWithTodayCompletion = tasks.filter(
+  const tasksWithTodayCompletion = activeTasks.filter(
     (t) =>
       t.status === 'done' &&
       (t as { completedAt?: string }).completedAt &&
@@ -281,11 +294,11 @@ const Dashboard: React.FC = () => {
   ).length;
 
   const todayCompletedTasksCount = Math.max(tasksWithTodayCompletion, completedTaskActivitiesToday);
-  const completedHabitsCount = habits.filter((h) => h.completedDates.includes(todayDateStr)).length;
-  const totalHabits = habits.length;
+  const completedHabitsCount = activeHabits.filter((h) => h.completedDates.includes(todayDateStr)).length;
+  const totalHabits = activeHabits.length;
 
   const todayFocusMinutes = dailyFocusHours[todayDateStr] || 0;
-  const hasJournalToday = !!entries[todayDateStr];
+  const hasJournalToday = !!entries[todayDateStr] && !entries[todayDateStr].deletedAt;
 
   const prodScore = calculateProductivityScore({
     todayCompletedTasksCount,
@@ -350,32 +363,33 @@ const Dashboard: React.FC = () => {
 
   // Renderers for each individual modular widget
   const renderClockWidget = () => (
-    <GlassPanel style={{ padding: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+    <GlassPanel style={{ padding: isMobile ? '16px' : '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: isMobile ? '12px' : '20px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '12px' : '18px', width: '100%' }}>
         <div
           style={{
-            width: '64px',
-            height: '64px',
-            borderRadius: '32px',
+            width: isMobile ? '46px' : '64px',
+            height: isMobile ? '46px' : '64px',
+            borderRadius: '50%',
             background: avatar ? `url(${avatar}) center/cover` : 'var(--accent-gradient)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: '1.6rem',
+            fontSize: isMobile ? '1.2rem' : '1.6rem',
             fontWeight: 'bold',
             color: '#fff',
             boxShadow: '0 4px 14px rgba(0,0,0,0.15)',
+            flexShrink: 0,
           }}
         >
           {!avatar && userName.charAt(0).toUpperCase()}
         </div>
-        <div>
-          <h1 style={{ fontSize: '2.4rem', margin: 0, lineHeight: 1.1 }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <h1 style={{ fontSize: isMobile ? '1.4rem' : '2.4rem', margin: 0, lineHeight: 1.1, wordBreak: 'break-word' }}>
             {getGreeting()}, {userName}
           </h1>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '6px' }}>
-            <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.95rem' }}>
-              {format(new Date(), 'EEEE, MMMM do, yyyy')}
+          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '8px' : '12px', marginTop: '4px', flexWrap: 'wrap' }}>
+            <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: isMobile ? '0.82rem' : '0.95rem' }}>
+              {format(new Date(), isMobile ? 'EEEE, MMMM do' : 'EEEE, MMMM do, yyyy')}
             </p>
             <LiveClock />
           </div>
@@ -385,8 +399,8 @@ const Dashboard: React.FC = () => {
   );
 
   const renderQuoteWidget = () => (
-    <GlassPanel style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
-      <p style={{ fontStyle: 'italic', color: 'var(--text-secondary)', margin: 0 }}>
+    <GlassPanel style={{ padding: isMobile ? '12px 16px' : '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+      <p style={{ fontStyle: 'italic', color: 'var(--text-secondary)', margin: 0, fontSize: isMobile ? '0.85rem' : '0.95rem' }}>
         "{quote?.content || 'Focus on being productive instead of busy.'}"{' '}
         <span style={{ fontWeight: '500', color: 'var(--text-primary)' }}>— {quote?.author || 'Tim Ferriss'}</span>
       </p>
@@ -394,7 +408,7 @@ const Dashboard: React.FC = () => {
   );
 
   const renderScoreWidget = () => (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', height: '100%' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', height: '100%', width: '100%' }}>
       {/* Productivity Score */}
       <GlassPanel style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -659,17 +673,24 @@ const Dashboard: React.FC = () => {
       {/* Dashboard Top Navigation & Actions Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         {/* Quick Actions Bar */}
-        <div style={{ display: 'flex', gap: '12px', overflowX: 'auto', padding: '4px 0' }}>
-          <button className="glass-button primary" onClick={() => setActiveTab('tasks')}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, auto)',
+            gap: isMobile ? '8px' : '12px',
+            width: isMobile ? '100%' : 'auto',
+          }}
+        >
+          <button className="glass-button primary" onClick={() => setActiveTab('tasks')} style={{ minHeight: '44px', justifyContent: 'center' }}>
             <Plus size={16} /> New Task
           </button>
-          <button className="glass-button" onClick={() => setActiveTab('focus')}>
+          <button className="glass-button" onClick={() => setActiveTab('focus')} style={{ minHeight: '44px', justifyContent: 'center' }}>
             <Play size={16} /> Start Focus
           </button>
-          <button className="glass-button" onClick={() => setActiveTab('notes')}>
+          <button className="glass-button" onClick={() => setActiveTab('notes')} style={{ minHeight: '44px', justifyContent: 'center' }}>
             <PenTool size={16} /> New Note
           </button>
-          <button className="glass-button" onClick={() => setActiveTab('journal')}>
+          <button className="glass-button" onClick={() => setActiveTab('journal')} style={{ minHeight: '44px', justifyContent: 'center' }}>
             <BookOpen size={16} /> Log Journal
           </button>
         </div>
@@ -791,11 +812,13 @@ const Dashboard: React.FC = () => {
             strategy={rectSortingStrategy}
           >
             <div
+              className="dashboard-widgets-grid"
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-                gap: '24px',
+                gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(340px, 1fr))',
+                gap: isMobile ? '16px' : '24px',
                 alignItems: 'start',
+                width: '100%',
               }}
             >
               {visibleWidgets.map((widget, index) => (

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { createAuraStorage, createStoreRehydrateHandler } from '../storage/storageRegistry';
 import { useActivityStore } from './useActivityStore';
 import { useTaskStore } from './useTaskStore';
 import { toLocalDateString } from '../utils/date';
@@ -57,7 +58,9 @@ interface FocusState {
   currentCategory: string;
   setCurrentCategory: (category: string) => void;
   sessionHistory: { id: string; category: string; duration: number; timestamp: string; taskId?: string }[];
-  
+
+  _hasHydrated: boolean;
+
   incrementPomodoros: () => void;
   resetPomodoros: () => void;
 }
@@ -100,6 +103,7 @@ export const useFocusStore = create<FocusState>()(
       
       currentCategory: 'Deep Work',
       sessionHistory: [],
+      _hasHydrated: false,
       
       setCurrentCategory: (category) => set({ currentCategory: category }),
       
@@ -129,7 +133,7 @@ export const useFocusStore = create<FocusState>()(
           newDaily[today] = (newDaily[today] || 0) + state.workDuration;
           
           if (state.activeTaskId) {
-            const task = useTaskStore.getState().tasks.find(t => t.id === state.activeTaskId);
+            const task = useTaskStore.getState().tasks.find(t => !t.deletedAt && t.id === state.activeTaskId);
             if (task) {
               linkedTaskTitle = task.title;
             }
@@ -168,11 +172,21 @@ export const useFocusStore = create<FocusState>()(
     }),
     {
       name: 'focus-storage-v2',
+      storage: createAuraStorage(),
+      skipHydration: true,
       partialize: (state) => {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { isActive: _isActive, completionPrompt: _prompt, ...rest } = state;
-        return rest;
+        const copy: Record<string, unknown> = { ...state };
+        delete copy.isActive;
+        delete copy.completionPrompt;
+        delete copy._hasHydrated;
+        return copy as Partial<FocusState>;
       },
+      merge: (persistedState, currentState) => ({
+        ...currentState,
+        ...(persistedState as Partial<FocusState>),
+        _hasHydrated: true,
+      }),
+      onRehydrateStorage: createStoreRehydrateHandler('useFocusStore', 'focus-storage-v2'),
     }
   )
 );

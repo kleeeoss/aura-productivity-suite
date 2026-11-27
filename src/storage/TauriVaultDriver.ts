@@ -13,9 +13,13 @@ export class TauriVaultDriver implements IVaultDriver {
   private watchCallbacks = new Set<(event: VaultWatchEvent) => void>();
   private unlistenTauriEvent: (() => void) | null = null;
 
-  constructor() {
+  constructor(vaultRoot?: string) {
+    this.vaultRoot = vaultRoot || '';
     if (!this.isTauriAvailable()) {
       this.memoryFallback = new MemoryVaultDriver();
+      if (vaultRoot) {
+        this.memoryFallback.init(vaultRoot);
+      }
     }
   }
 
@@ -37,22 +41,28 @@ export class TauriVaultDriver implements IVaultDriver {
   }
 
   async init(vaultRoot: string): Promise<void> {
-    this.vaultRoot = vaultRoot;
+    const resolvedRoot = vaultRoot || 'AURA Notes';
+    this.vaultRoot = resolvedRoot;
     if (this.memoryFallback) {
-      await this.memoryFallback.init(vaultRoot);
+      await this.memoryFallback.init(resolvedRoot);
       return;
     }
 
     const invoke = await this.getInvoke();
     if (!invoke) {
       this.memoryFallback = new MemoryVaultDriver();
-      await this.memoryFallback.init(vaultRoot);
+      await this.memoryFallback.init(resolvedRoot);
       return;
+    }
+
+    if (this.unlistenTauriEvent) {
+      this.unlistenTauriEvent();
+      this.unlistenTauriEvent = null;
     }
 
     try {
       // Start background watcher on the vault root
-      await invoke('vault_watch_start', { vaultRoot: this.vaultRoot });
+      await invoke('vault_watch_start', { vaultRoot: resolvedRoot });
 
       // Listen to vault:changed
       const eventModule = await import('@tauri-apps/api/event');
@@ -69,7 +79,7 @@ export class TauriVaultDriver implements IVaultDriver {
       console.warn('Tauri vault watch initialization fallback to memory:', err);
       if (!this.memoryFallback) {
         this.memoryFallback = new MemoryVaultDriver();
-        await this.memoryFallback.init(vaultRoot);
+        await this.memoryFallback.init(resolvedRoot);
       }
     }
   }
@@ -84,6 +94,10 @@ export class TauriVaultDriver implements IVaultDriver {
     return this.memoryFallback;
   }
 
+  private getResolvedRoot(): string {
+    return this.vaultRoot || 'AURA Notes';
+  }
+
   async scanVault(): Promise<VaultFileInfo[]> {
     if (this.memoryFallback) {
       return this.memoryFallback.scanVault();
@@ -96,7 +110,7 @@ export class TauriVaultDriver implements IVaultDriver {
 
     try {
       return await invoke<VaultFileInfo[]>('vault_scan', {
-        vaultRoot: this.vaultRoot,
+        vaultRoot: this.getResolvedRoot(),
       });
     } catch (err) {
       console.warn('vault_scan failed, falling back to memory:', err);
@@ -116,7 +130,7 @@ export class TauriVaultDriver implements IVaultDriver {
     }
 
     return await invoke<string>('vault_read', {
-      vaultRoot: this.vaultRoot,
+      vaultRoot: this.getResolvedRoot(),
       relativePath,
     });
   }
@@ -132,7 +146,7 @@ export class TauriVaultDriver implements IVaultDriver {
     }
 
     await invoke('vault_write_atomic', {
-      vaultRoot: this.vaultRoot,
+      vaultRoot: this.getResolvedRoot(),
       relativePath,
       content,
     });
@@ -153,7 +167,7 @@ export class TauriVaultDriver implements IVaultDriver {
     }
 
     await invoke('vault_delete', {
-      vaultRoot: this.vaultRoot,
+      vaultRoot: this.getResolvedRoot(),
       relativePath,
     });
   }
@@ -169,7 +183,7 @@ export class TauriVaultDriver implements IVaultDriver {
     }
 
     await invoke('vault_rename', {
-      vaultRoot: this.vaultRoot,
+      vaultRoot: this.getResolvedRoot(),
       oldPath,
       newPath,
     });
@@ -186,7 +200,7 @@ export class TauriVaultDriver implements IVaultDriver {
     }
 
     await invoke('vault_create_folder', {
-      vaultRoot: this.vaultRoot,
+      vaultRoot: this.getResolvedRoot(),
       relativePath,
     });
   }
@@ -202,7 +216,7 @@ export class TauriVaultDriver implements IVaultDriver {
     }
 
     await invoke('vault_delete_folder', {
-      vaultRoot: this.vaultRoot,
+      vaultRoot: this.getResolvedRoot(),
       relativePath,
     });
   }
@@ -218,7 +232,7 @@ export class TauriVaultDriver implements IVaultDriver {
     }
 
     return await invoke<VaultSearchResult[]>('vault_search', {
-      vaultRoot: this.vaultRoot,
+      vaultRoot: this.getResolvedRoot(),
       query,
     });
   }

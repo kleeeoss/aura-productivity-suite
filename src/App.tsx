@@ -17,15 +17,70 @@ import Journal from './views/Journal';
 import Statistics from './views/Statistics';
 import Settings from './views/Settings';
 
+import { MobileNavBar } from './components/MobileNavBar';
+import { SyncStatusBadge } from './components/SyncStatusBadge';
+import { useSyncStore } from './store/useSyncStore';
+import { useNoteStore } from './store/useNoteStore';
+import { bootstrapAppPersistence, usePersistenceBootState } from './storage/bootstrap';
+
 function App() {
+  const { isHydrated, error: bootError } = usePersistenceBootState();
   const { isFocusModeActive, activeTab } = useAppStore();
   const { theme, mode, font, accentColor, disableAnimations, reduceMotion, uiScale, focusSpaces, setActiveSpace } = useSettingsStore();
   
   // Mount global timer
   useTimer();
 
+  // Initialize vault on startup so driver is ready for package import, then check sync/OAuth
+  useEffect(() => {
+    if (!isHydrated) return;
+    let cancelled = false;
+    useNoteStore
+      .getState()
+      .initVault()
+      .finally(() => {
+        if (cancelled) return;
+        if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
+          useSyncStore
+            .getState()
+            .handleOAuthCallback(window.location.search)
+            .then((success) => {
+              if (success && window.history?.replaceState) {
+                window.history.replaceState({}, document.title, window.location.pathname);
+              }
+            });
+        } else {
+          useSyncStore.getState().checkAuthAndStatus();
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isHydrated]);
+
+  // Android back button navigation via popstate
+  useEffect(() => {
+    if (!isHydrated) return;
+    const handlePopState = () => {
+      const noteStore = useNoteStore.getState();
+      if (noteStore.activeNoteId) {
+        noteStore.setActiveNote(null);
+        return;
+      }
+      const appStore = useAppStore.getState();
+      if (appStore.activeTab !== 'dashboard') {
+        appStore.setActiveTab('dashboard');
+        return;
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [isHydrated]);
+
   // Global shortcuts for Focus Spaces (Ctrl+1, Ctrl+2, Ctrl+3)
   useEffect(() => {
+    if (!isHydrated) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) {
         return;
@@ -46,9 +101,10 @@ function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [focusSpaces, setActiveSpace]);
+  }, [isHydrated, focusSpaces, setActiveSpace]);
 
   useEffect(() => {
+    if (!isHydrated) return;
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.setAttribute('data-mode', mode);
     if (font === 'theme') {
@@ -88,7 +144,57 @@ function App() {
     } else {
       document.documentElement.classList.remove('reduce-motion');
     }
-  }, [theme, mode, font, accentColor, disableAnimations, reduceMotion, uiScale]);
+  }, [isHydrated, theme, mode, font, accentColor, disableAnimations, reduceMotion, uiScale]);
+
+  if (bootError) {
+    return (
+      <div
+        data-testid="boot-error"
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '12px',
+          padding: '24px',
+          textAlign: 'center',
+        }}
+      >
+        <h2>Failed to load AURA storage</h2>
+        <p style={{ maxWidth: '480px', opacity: 0.8 }}>{bootError}</p>
+        <button
+          type="button"
+          className="glass-button primary"
+          onClick={() => {
+            void bootstrapAppPersistence({ force: true }).catch((err) => {
+              console.error('[AURA] Persistence retry failed:', err);
+            });
+          }}
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (!isHydrated) {
+    return (
+      <div
+        data-testid="boot-splash"
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <span>Loading AURA...</span>
+      </div>
+    );
+  }
 
   const renderTab = () => {
     switch (activeTab) {
@@ -121,6 +227,17 @@ function App() {
       
       <Sidebar />
       <div className="main-content">
+        <div
+          className="app-header-sync"
+          style={{
+            position: 'absolute',
+            top: '20px',
+            right: '24px',
+            zIndex: 40,
+          }}
+        >
+          <SyncStatusBadge />
+        </div>
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -136,6 +253,7 @@ function App() {
       </div>
       <CommandPalette />
       <MiniPlayer />
+      <MobileNavBar />
     </div>
   );
 }

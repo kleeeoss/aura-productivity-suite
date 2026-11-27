@@ -54,4 +54,58 @@ describe('Storage Backup Sanitizer', () => {
     expect(res.valid).toBe(false);
     expect(res.error).toContain('Invalid JSON content');
   });
+
+  it('rejects non-object .state payloads and prevents v1 keys from overwriting v2 keys', () => {
+    expect(
+      validateBackupData({
+        'app-storage-v2': { state: 'not-an-object', userName: 'ok' },
+      }).valid
+    ).toBe(false);
+
+    expect(
+      validateBackupData({
+        'task-storage': { state: ['not-an-object'] },
+      }).valid
+    ).toBe(false);
+
+    const v2First = validateBackupData({
+      'focus-storage-v2': { state: { totalFocusTime: 999 }, version: 0 },
+      'focus-storage': { state: { totalFocusTime: 10 }, version: 0 },
+    });
+    expect(v2First.valid).toBe(true);
+    expect(JSON.parse(v2First.sanitizedData!['focus-storage-v2']).state.totalFocusTime).toBe(999);
+  });
+
+  it('wraps unwrapped v2 structured keys into { state: cleaned, version: 0 } while stripping transient fields', () => {
+    const res = validateBackupData({
+      'app-storage-v2': {
+        userName: 'Ada',
+        avatar: 'data:image/png;base64,ADA',
+        isFocusModeActive: true,
+        _hasHydrated: true,
+      },
+      'settings-storage': JSON.stringify({
+        theme: 'midnight',
+        _hasHydrated: true,
+      }),
+    });
+
+    expect(res.valid).toBe(true);
+    const appParsed = JSON.parse(res.sanitizedData!['app-storage-v2']);
+    expect(appParsed).toEqual({
+      state: {
+        userName: 'Ada',
+        avatar: 'data:image/png;base64,ADA',
+      },
+      version: 0,
+    });
+
+    const settingsParsed = JSON.parse(res.sanitizedData!['settings-storage']);
+    expect(settingsParsed).toEqual({
+      state: {
+        theme: 'midnight',
+      },
+      version: 0,
+    });
+  });
 });

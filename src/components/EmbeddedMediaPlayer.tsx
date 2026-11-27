@@ -69,7 +69,7 @@ const EmbeddedMediaPlayer: React.FC = () => {
   };
 
   return (
-    <GlassPanel className="focus-mixer" style={{ flex: 1, minWidth: '350px', display: 'flex', flexDirection: 'column' }}>
+    <GlassPanel className="focus-mixer" style={{ flex: '1 1 320px', minWidth: 0, width: '100%', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
         <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
           <Music size={20} /> Media Player
@@ -93,6 +93,7 @@ const EmbeddedMediaPlayer: React.FC = () => {
                 style={{
                   flex: 1,
                   padding: '10px 12px',
+                  minHeight: '44px',
                   borderRadius: '8px',
                   border: '1px solid var(--glass-border)',
                   background: 'rgba(0,0,0,0.2)',
@@ -103,7 +104,7 @@ const EmbeddedMediaPlayer: React.FC = () => {
               <button 
                 type="submit" 
                 className="glass-button" 
-                style={{ padding: '0 16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                style={{ padding: '0 16px', minWidth: '44px', minHeight: '44px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 disabled={!mediaUrl.trim()}
               >
                 <PlayCircle size={18} />

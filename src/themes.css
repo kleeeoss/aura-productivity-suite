@@ -8,6 +8,7 @@
   --glass-bg: rgba(30, 41, 59, 0.72);
   --glass-border: rgba(255, 255, 255, 0.12);
   --glass-hover: rgba(255, 255, 255, 0.16);
+  --drawer-bg: rgba(15, 23, 42, 0.98);
   --accent-primary: #6366f1;
   --accent-secondary: #ec4899;
   --accent-gradient: linear-gradient(135deg, #6366f1, #ec4899);
@@ -129,6 +130,7 @@
   --glass-bg: rgba(15, 23, 42, 0.75);
   --glass-border: rgba(56, 189, 248, 0.2);
   --glass-hover: rgba(56, 189, 248, 0.15);
+  --drawer-bg: rgba(8, 25, 45, 0.98);
   --accent-primary: #0ea5e9;
   --accent-secondary: #14b8a6;
   --accent-gradient: linear-gradient(135deg, #0ea5e9, #14b8a6);
@@ -148,6 +150,7 @@
   --glass-bg: rgba(8, 18, 12, 0.94);
   --glass-border: #22c55e;
   --glass-hover: rgba(34, 197, 94, 0.18);
+  --drawer-bg: rgba(5, 10, 6, 0.98);
   --accent-primary: #22c55e;
   --accent-secondary: #16a34a;
   --accent-gradient: linear-gradient(135deg, #22c55e, #16a34a);
@@ -201,6 +204,7 @@
   --glass-bg: #ffffff;
   --glass-border: #0f172a;
   --glass-hover: #fffbeb;
+  --drawer-bg: #fffbeb;
   --accent-primary: #f97316;
   --accent-secondary: #eab308;
   --accent-gradient: linear-gradient(135deg, #f97316, #eab308);
@@ -257,6 +261,7 @@
   --glass-bg: #fbf8f2;
   --glass-border: #d7cfc1;
   --glass-hover: #f5f0e6;
+  --drawer-bg: #fbf8f2;
   --accent-primary: #9a3412;
   --accent-secondary: #b45309;
   --accent-gradient: linear-gradient(135deg, #9a3412, #b45309);
@@ -311,6 +316,7 @@
   --glass-bg: rgba(11, 30, 54, 0.92);
   --glass-border: #0284c7;
   --glass-hover: rgba(2, 132, 199, 0.15);
+  --drawer-bg: rgba(11, 30, 54, 0.98);
   --accent-primary: #38bdf8;
   --accent-secondary: #0284c7;
   --accent-gradient: linear-gradient(135deg, #38bdf8, #0284c7);
@@ -364,6 +370,7 @@
   --glass-bg: #9bbc0f;
   --glass-border: #18181b;
   --glass-hover: #8fac0e;
+  --drawer-bg: #8fac0e;
   --accent-primary: #0f380f;
   --accent-secondary: #306230;
   --accent-gradient: linear-gradient(135deg, #0f380f, #306230);
@@ -418,6 +425,7 @@
   --glass-bg: #09090b;
   --glass-border: #262626;
   --glass-hover: #18181b;
+  --drawer-bg: rgba(9, 9, 11, 0.98);
   --accent-primary: #a855f7;
   --accent-secondary: #c084fc;
   --accent-gradient: linear-gradient(135deg, #a855f7, #c084fc);
@@ -472,6 +480,7 @@
   --glass-bg: rgba(45, 55, 46, 0.85);
   --glass-border: rgba(132, 169, 140, 0.35);
   --glass-hover: rgba(132, 169, 140, 0.2);
+  --drawer-bg: rgba(28, 38, 29, 0.98);
   --accent-primary: #52b788;
   --accent-secondary: #74c69d;
   --accent-gradient: linear-gradient(135deg, #52b788, #74c69d);
@@ -525,6 +534,7 @@
   --glass-bg: rgba(255, 255, 255, 0.75);
   --glass-border: rgba(0, 0, 0, 0.12);
   --glass-hover: rgba(0, 0, 0, 0.06);
+  --drawer-bg: rgba(255, 255, 255, 0.98);
   --text-primary: #0f172a;
   --text-secondary: #475569;
 }

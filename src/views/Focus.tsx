@@ -51,8 +51,8 @@ const Focus = () => {
 
   const [reflectionInput, setReflectionInput] = useState('');
 
-  const activeTasks = tasks.filter(t => t.status !== 'done');
-  const linkedTask = tasks.find(t => t.id === activeTaskId);
+  const activeTasks = tasks.filter(t => !t.deletedAt && t.status !== 'done');
+  const linkedTask = tasks.find(t => !t.deletedAt && t.id === activeTaskId);
 
   const totalDuration = ((mode === 'work' ? workDuration : mode === 'shortBreak' ? breakDuration : longBreakDuration) || 25) * 60;
   const progressPercent = totalDuration > 0 ? ((totalDuration - timeLeft) / totalDuration) * 100 : 0;
@@ -108,7 +108,7 @@ const Focus = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', gap: '24px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', gap: '16px', width: '100%', maxWidth: '100%' }}>
 
       {/* Interactive Post-Session Reflection Card */}
       {completionPrompt && (
@@ -170,10 +170,10 @@ const Focus = () => {
         </GlassPanel>
       )}
 
-      <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', width: '100%' }}>
         
         {/* Timer Block */}
-        <GlassPanel style={{ flex: 1, minWidth: '350px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        <GlassPanel style={{ flex: '1 1 320px', minWidth: 0, width: '100%', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           
           {/* Focus Spaces Quick Switcher */}
           <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'center', width: '100%' }}>
@@ -181,14 +181,14 @@ const Focus = () => {
           </div>
 
           {/* Controls Header: Category + Target Task */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '16px', width: '100%' }}>
-            <h2 style={{ fontSize: '1.1rem', color: 'var(--text-secondary)', textTransform: 'capitalize', margin: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '16px', width: '100%' }}>
+            <h2 style={{ fontSize: '1.05rem', color: 'var(--text-secondary)', textTransform: 'capitalize', margin: 0 }}>
               {mode.replace(/([A-Z])/g, ' $1').trim()}
             </h2>
 
             <select 
               className="glass-input" 
-              style={{ padding: '4px 8px', width: 'auto', fontSize: '0.85rem' }}
+              style={{ padding: '4px 8px', width: 'auto', minHeight: '38px', fontSize: '0.85rem' }}
               value={currentCategory}
               onChange={(e) => setCurrentCategory(e.target.value)}
             >
@@ -200,11 +200,11 @@ const Focus = () => {
             </select>
 
             {/* Target Task Selector */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '240px' }}>
-              <Target size={16} color="var(--accent-primary)" />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '100%' }}>
+              <Target size={16} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
               <select
                 className="glass-input"
-                style={{ padding: '4px 8px', fontSize: '0.85rem', textOverflow: 'ellipsis', overflow: 'hidden' }}
+                style={{ padding: '4px 8px', minHeight: '38px', fontSize: '0.85rem', textOverflow: 'ellipsis', overflow: 'hidden', maxWidth: '200px' }}
                 value={activeTaskId || ''}
                 onChange={(e) => setActiveTaskId(e.target.value || null)}
               >
@@ -224,7 +224,7 @@ const Focus = () => {
             </div>
           )}
 
-          <div style={{ fontSize: '5rem', fontWeight: 'bold', fontFamily: 'var(--font-mono, monospace)', letterSpacing: '-2px', marginBottom: '12px' }}>
+          <div style={{ fontSize: 'clamp(3.2rem, 14vw, 5rem)', fontWeight: 'bold', fontFamily: 'var(--font-mono, monospace)', letterSpacing: '-2px', marginBottom: '12px' }}>
             {formatTime(timeLeft)}
           </div>
 
@@ -297,12 +297,12 @@ const Focus = () => {
             <AudioVisualizer />
           </div>
 
-          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-            <div style={{ display: 'flex', gap: '16px' }}>
+          <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center', fontSize: '0.9rem', color: 'var(--text-secondary)', flexWrap: 'wrap', gap: '12px' }}>
+            <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
               <span>Pomodoros: <strong style={{ color: 'var(--text-primary)' }}>{pomodorosCompletedToday}</strong></span>
               <span>Streak: <strong style={{ color: 'var(--text-primary)' }}>{useFocusStore.getState().currentStreak || 0}</strong></span>
             </div>
-            <button className="glass-button" style={{ padding: '6px 12px', zIndex: 50 }} onClick={() => setFocusMode(!isFocusModeActive)}>
+            <button className="glass-button" style={{ padding: '6px 12px', minHeight: '38px', zIndex: 50 }} onClick={() => setFocusMode(!isFocusModeActive)}>
               {isFocusModeActive ? <Minimize size={16} /> : <Maximize size={16} />}
               {isFocusModeActive ? 'Exit Focus' : 'Enter Focus'}
             </button>
@@ -314,10 +314,10 @@ const Focus = () => {
       </div>
 
       {/* Noise Block */}
-      <GlassPanel className="focus-mixer">
-        <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '24px' }}><Waves size={20} /> Noise Generators</h3>
+      <GlassPanel className="focus-mixer" style={{ width: '100%' }}>
+        <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px' }}><Waves size={20} /> Noise Generators</h3>
         
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '16px' }}>
           {noises.map(noise => (
             <div key={noise.id} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
@@ -330,7 +330,7 @@ const Focus = () => {
                 max="100" 
                 value={volumes[noise.id] || 0} 
                 onChange={(e) => handleVolumeChange(noise.id, Number(e.target.value))} 
-                style={{ width: '100%' }} 
+                style={{ width: '100%', minHeight: '36px' }} 
               />
             </div>
           ))}

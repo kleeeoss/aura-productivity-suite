@@ -15,9 +15,9 @@
     "verify-version": "node scripts/verify-version.js",
     "preview": "vite preview",
     "tauri": "tauri",
-    "dist:web": "npm run build",
-    "dist:tauri": "tauri build && pwsh -Command \"New-Item -ItemType Directory -Force Builds/Tauri; Copy-Item src-tauri/target/release/bundle/nsis/*.exe Builds/Tauri/ -ErrorAction SilentlyContinue; Copy-Item src-tauri/target/release/app.exe Builds/Tauri/AURA_standalone.exe -ErrorAction SilentlyContinue; Copy-Item src-tauri/target/release/app.exe Builds/Tauri/AURA.exe -ErrorAction SilentlyContinue\"",
-    "dist:all": "npm run dist:web && npm run dist:tauri"
+    "dist:tauri": "tauri build && pwsh -Command \"New-Item -ItemType Directory -Force Builds/Tauri | Out-Null; Copy-Item src-tauri/target/release/bundle/nsis/*.exe Builds/Tauri/ -Force -ErrorAction SilentlyContinue; Copy-Item src-tauri/target/release/app.exe Builds/Tauri/AURA_standalone.exe -Force -ErrorAction SilentlyContinue\"",
+    "dist:android": "pwsh scripts/build-android.ps1 -BuildType release",
+    "dist:all": "npm run dist:tauri && npm run dist:android"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",
@@ -28,8 +28,10 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@tauri-apps/plugin-sql": "~2.4.1",
     "date-fns": "^4.4.0",
     "framer-motion": "^13.0.0",
+    "jszip": "^3.10.2",
     "katex": "^0.18.9",
     "lucide-react": "^1.29.0",
     "marked": "^18.0.9",
@@ -47,6 +49,7 @@
   "devDependencies": {
     "@tauri-apps/api": "^2.11.1",
     "@tauri-apps/cli": "^2.11.4",
+    "@types/jszip": "^3.4.0",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",

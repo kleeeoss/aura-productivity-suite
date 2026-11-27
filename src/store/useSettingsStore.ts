@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { createAuraStorage, createStoreRehydrateHandler } from '../storage/storageRegistry';
 import { useFocusStore } from './useFocusStore';
 import { audioEngine } from '../utils/audioEngine';
 import { getThemeWorld } from '../utils/multiverseTheme';
@@ -138,6 +139,15 @@ interface SettingsState {
   setDefaultShortBreakLength: (length: number) => void;
   setDefaultLongBreakLength: (length: number) => void;
   setUiScale: (scale: number) => void;
+  vaultRoot: string;
+  setVaultRoot: (vaultRoot: string) => void;
+  customClientId?: string;
+  setCustomClientId: (id: string) => void;
+  pauseLargeAttachmentsOnMetered: boolean;
+  setPauseLargeAttachmentsOnMetered: (pause: boolean) => void;
+  meteredAttachmentThresholdMB: number;
+  setMeteredAttachmentThresholdMB: (threshold: number) => void;
+  _hasHydrated: boolean;
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -154,6 +164,11 @@ export const useSettingsStore = create<SettingsState>()(
       defaultShortBreakLength: 5,
       defaultLongBreakLength: 15,
       uiScale: 100,
+      vaultRoot: 'AURA Notes',
+      customClientId: '',
+      pauseLargeAttachmentsOnMetered: true,
+      meteredAttachmentThresholdMB: 25,
+      _hasHydrated: false,
 
       focusSpaces: DEFAULT_FOCUS_SPACES,
       activeSpaceId: 'deep-code',
@@ -277,9 +292,20 @@ export const useSettingsStore = create<SettingsState>()(
       setDefaultShortBreakLength: (defaultShortBreakLength) => set({ defaultShortBreakLength }),
       setDefaultLongBreakLength: (defaultLongBreakLength) => set({ defaultLongBreakLength }),
       setUiScale: (uiScale) => set({ uiScale }),
+      setVaultRoot: (vaultRoot) => set({ vaultRoot }),
+      setCustomClientId: (customClientId) => set({ customClientId }),
+      setPauseLargeAttachmentsOnMetered: (pauseLargeAttachmentsOnMetered) => set({ pauseLargeAttachmentsOnMetered }),
+      setMeteredAttachmentThresholdMB: (meteredAttachmentThresholdMB) => set({ meteredAttachmentThresholdMB }),
     }),
     {
       name: 'settings-storage',
+      storage: createAuraStorage(),
+      skipHydration: true,
+      partialize: (state) => {
+        const copy = { ...state };
+        delete (copy as Partial<SettingsState>)._hasHydrated;
+        return copy;
+      },
       merge: (persistedState: any, currentState) => {
         // Ensure default built-in focus spaces are always present
         const savedSpaces = persistedState?.focusSpaces || [];
@@ -305,11 +331,17 @@ export const useSettingsStore = create<SettingsState>()(
         return {
           ...currentState,
           ...persistedState,
+          vaultRoot: persistedState?.vaultRoot || currentState.vaultRoot || 'AURA Notes',
+          customClientId: persistedState?.customClientId ?? currentState.customClientId ?? '',
+          pauseLargeAttachmentsOnMetered: persistedState?.pauseLargeAttachmentsOnMetered ?? currentState.pauseLargeAttachmentsOnMetered ?? true,
+          meteredAttachmentThresholdMB: persistedState?.meteredAttachmentThresholdMB ?? currentState.meteredAttachmentThresholdMB ?? 25,
           font: resolvedFont,
           focusSpaces: mergedSpaces,
           dashboardWidgets: mergedWidgets,
+          _hasHydrated: true,
         };
       },
+      onRehydrateStorage: createStoreRehydrateHandler('useSettingsStore', 'settings-storage'),
     }
   )
 );

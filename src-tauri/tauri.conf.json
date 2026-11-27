@@ -4,7 +4,7 @@
   "version": "1.2.0",
   "identifier": "com.aura.app",
   "build": {
-    "frontendDist": "../Builds/Web",
+    "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run build"

@@ -19,41 +19,43 @@ const Statistics = () => {
   const { pomodorosCompletedToday, sessionHistory, dailyFocusHours, totalFocusTime } = useFocusStore();
   const { tasks } = useTaskStore();
   const { habits } = useHabitStore();
+  const activeTasks = useMemo(() => tasks.filter((t) => !t.deletedAt), [tasks]);
+  const activeHabits = useMemo(() => habits.filter((h) => !h.deletedAt), [habits]);
   const [timeRange, setTimeRange] = useState<'week' | 'month' | 'year'>('week');
   
-  const completedTasks = tasks.filter(t => t.status === 'done').length;
+  const completedTasks = activeTasks.filter(t => t.status === 'done').length;
   
   const activeChartData = useMemo(() => {
-    return getTrendData(sessionHistory, tasks, timeRange);
-  }, [sessionHistory, tasks, timeRange]);
+    return getTrendData(sessionHistory, activeTasks, timeRange);
+  }, [sessionHistory, activeTasks, timeRange]);
 
   const heatmapData = useMemo(() => {
-    const habitDates = habits.flatMap(h => h.completedDates);
-    const taskDates = tasks
+    const habitDates = activeHabits.flatMap(h => h.completedDates);
+    const taskDates = activeTasks
       .filter(t => t.status === 'done' && t.completedAt)
       .map(t => t.completedAt as string);
 
     return getHeatmapData(dailyFocusHours, habitDates, taskDates);
-  }, [dailyFocusHours, habits, tasks]);
+  }, [dailyFocusHours, activeHabits, activeTasks]);
 
   const categoryData = useMemo(() => {
     return getCategoryDistribution(sessionHistory);
   }, [sessionHistory]);
 
   const pieData = useMemo(() => [
-    { name: 'To Do', value: tasks.filter(t => t.status === 'todo').length, color: '#f59e0b' },
-    { name: 'In Progress', value: tasks.filter(t => t.status === 'in-progress').length, color: '#3b82f6' },
+    { name: 'To Do', value: activeTasks.filter(t => t.status === 'todo').length, color: '#f59e0b' },
+    { name: 'In Progress', value: activeTasks.filter(t => t.status === 'in-progress').length, color: '#3b82f6' },
     { name: 'Done', value: completedTasks, color: '#10b981' },
-  ].filter(d => d.value > 0), [tasks, completedTasks]);
+  ].filter(d => d.value > 0), [activeTasks, completedTasks]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', height: '100%', overflowY: 'auto', paddingBottom: '24px' }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '2.5rem', marginBottom: '8px' }}>Statistics</h1>
+          <h1 style={{ fontSize: 'clamp(1.8rem, 5vw, 2.5rem)', marginBottom: '8px' }}>Statistics</h1>
           <p style={{ color: 'var(--text-secondary)' }}>Live analytics derived from your actual focus sessions, tasks, and habits.</p>
         </div>
-        <div style={{ display: 'flex', gap: '8px', background: 'var(--glass-bg)', padding: '4px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
+        <div style={{ display: 'flex', gap: '6px', background: 'var(--glass-bg)', padding: '4px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
           {(['week', 'month', 'year'] as const).map(range => (
             <button
               key={range}
@@ -98,7 +100,7 @@ const Statistics = () => {
         </GlassPanel>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '24px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '20px' }}>
         <GlassPanel style={{ display: 'flex', flexDirection: 'column' }}>
           <h3 style={{ marginBottom: '24px' }}>{timeRange === 'week' ? 'Weekly' : timeRange === 'month' ? 'Monthly' : 'Quarterly'} Activity Trends</h3>
           <div style={{ minHeight: '250px' }}>
@@ -147,8 +149,8 @@ const Statistics = () => {
         </GlassPanel>
       </div>
 
-      <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
-        <GlassPanel style={{ flex: 1, minWidth: '350px' }}>
+      <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
+        <GlassPanel style={{ flex: '1 1 300px', minWidth: 0, width: '100%' }}>
           <h3 style={{ marginBottom: '24px' }}>Task Status Distribution</h3>
           {pieData.length > 0 ? (
             <div style={{ minHeight: '250px', display: 'flex', justifyContent: 'center' }}>
@@ -179,23 +181,25 @@ const Statistics = () => {
           )}
         </GlassPanel>
 
-        <GlassPanel style={{ flex: 2, minWidth: '350px' }}>
+        <GlassPanel style={{ flex: '2 1 300px', minWidth: 0, width: '100%' }}>
           <h3 style={{ marginBottom: '24px' }}>Deep Work Heatmap (90 Days)</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(15, 1fr)', gap: '4px' }}>
-            {heatmapData.map((day, idx) => (
-              <div 
-                key={idx} 
-                title={`${day.date}: ${day.count} activities (${day.focusMinutes}m focus)`}
-                style={{
-                  aspectRatio: '1',
-                  background: getHeatmapColor(day.count),
-                  borderRadius: '3px',
-                  border: '1px solid var(--glass-border)',
-                  cursor: 'pointer',
-                  transition: 'transform 0.15s ease',
-                }}
-              />
-            ))}
+          <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(15, 1fr)', gap: '4px', minWidth: '320px' }}>
+              {heatmapData.map((day, idx) => (
+                <div 
+                  key={idx} 
+                  title={`${day.date}: ${day.count} activities (${day.focusMinutes}m focus)`}
+                  style={{
+                    aspectRatio: '1',
+                    background: getHeatmapColor(day.count),
+                    borderRadius: '3px',
+                    border: '1px solid var(--glass-border)',
+                    cursor: 'pointer',
+                    transition: 'transform 0.15s ease',
+                  }}
+                />
+              ))}
+            </div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px', marginTop: '16px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
             <span>Less</span>

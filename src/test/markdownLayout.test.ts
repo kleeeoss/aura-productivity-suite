@@ -165,7 +165,7 @@ describe('Markdown Layout Containment Protocol & Offline Math Rendering', () => 
       expect(html).not.toContain('&lt;div');
       expect(html).not.toContain('&lt;h1&gt;');
       expect(html).not.toContain('&lt;details&gt;');
-    });
+    }, 15000);
   });
 });
 

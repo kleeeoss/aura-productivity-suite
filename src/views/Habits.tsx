@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useHabitStore, calculateStreak } from '../store/useHabitStore';
 import { GlassPanel } from '../components/GlassPanel';
 import { Plus, Trash2, Calendar as CalendarIcon, Trophy, Check, TrendingUp } from 'lucide-react';
@@ -12,6 +12,7 @@ import { useToast } from '../contexts/ToastContext';
 
 const Habits = () => {
   const { habits, addHabit, deleteHabit, toggleHabitDate } = useHabitStore();
+  const activeHabits = useMemo(() => habits.filter((h) => !h.deletedAt), [habits]);
   const [newHabitName, setNewHabitName] = useState('');
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
   const { toast } = useToast();
@@ -27,13 +28,13 @@ const Habits = () => {
     e.preventDefault();
     if (!newHabitName.trim()) return;
     const colors = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'];
-    const color = colors[habits.length % colors.length];
+    const color = colors[activeHabits.length % colors.length];
     addHabit(newHabitName, color);
     setNewHabitName('');
     toast('Habit created successfully', 'success');
   };
 
-  const selectedHabit = habits.find(h => h.id === selectedHabitId);
+  const selectedHabit = activeHabits.find(h => h.id === selectedHabitId);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', height: '100%' }}>
@@ -53,10 +54,11 @@ const Habits = () => {
         <button type="submit" className="glass-button primary"><Plus size={20} /> Add</button>
       </form>
 
-      <div style={{ display: 'flex', gap: '24px', flex: 1, overflowY: 'hidden' }}>
-        <GlassPanel style={{ flex: 2, overflowY: 'auto', padding: '0', display: 'flex', flexDirection: 'column' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
+      <div style={{ display: 'flex', gap: '24px', flex: 1, flexWrap: 'wrap', overflowY: 'auto' }}>
+        <GlassPanel style={{ flex: '2 1 320px', minWidth: 0, width: '100%', overflowY: 'auto', padding: '0', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table style={{ width: '100%', minWidth: '550px', borderCollapse: 'collapse' }}>
+              <thead>
               <tr style={{ borderBottom: '1px solid var(--glass-border)', background: 'rgba(0,0,0,0.02)' }}>
                 <th style={{ padding: '16px', textAlign: 'left' }}>Habit</th>
                 {last7Days.map(date => (
@@ -70,7 +72,7 @@ const Habits = () => {
               </tr>
             </thead>
             <tbody>
-              {habits.map(habit => (
+              {activeHabits.map(habit => (
                 <tr 
                   key={habit.id} 
                   style={{ 
@@ -121,7 +123,7 @@ const Habits = () => {
                   </td>
                 </tr>
               ))}
-              {habits.length === 0 && (
+              {activeHabits.length === 0 && (
                 <tr>
                   <td colSpan={10} style={{ padding: '48px', textAlign: 'center', color: 'var(--text-secondary)' }}>
                     No habits created yet. Add one above!
@@ -130,9 +132,10 @@ const Habits = () => {
               )}
             </tbody>
           </table>
+          </div>
         </GlassPanel>
 
-        <GlassPanel style={{ flex: 1, minWidth: '350px', maxWidth: '400px', display: 'flex', flexDirection: 'column', gap: '24px', overflowY: 'auto' }}>
+        <GlassPanel style={{ flex: '1 1 320px', minWidth: 0, width: '100%', display: 'flex', flexDirection: 'column', gap: '24px', overflowY: 'auto' }}>
           {selectedHabit ? (
             <>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

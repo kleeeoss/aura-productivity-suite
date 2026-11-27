@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import type { IVaultDriver, VaultFileInfo, VaultWatchEvent } from '../storage/IVaultDriver';
 import { TauriVaultDriver } from '../storage/TauriVaultDriver';
+import { isPersistenceHydrated } from '../storage/bootState';
 import { parseFrontmatter, serializeFrontmatter } from '../storage/frontmatter';
 import { migrateLegacyNotes, sanitizeFilename, resolveUniquePath } from '../utils/notesMigration';
 import { useActivityStore } from './useActivityStore';
+import { useSettingsStore } from './useSettingsStore';
 
 export interface NoteFolder {
   id: string; // Relative folder path e.g. "College/ML"
@@ -85,11 +87,18 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   },
 
   initVault: async (customRoot?: string) => {
+    if (!customRoot && !isPersistenceHydrated()) {
+      console.warn('[useNoteStore] initVault() skipped: persistence not yet hydrated.');
+      return;
+    }
     const { unwatch: existingUnwatch } = get();
     if (existingUnwatch) {
       existingUnwatch();
     }
-    const root = customRoot || get().vaultRoot || 'AURA Notes';
+    const root = customRoot || useSettingsStore.getState().vaultRoot || get().vaultRoot || 'AURA Notes';
+    if (customRoot && customRoot !== useSettingsStore.getState().vaultRoot) {
+      useSettingsStore.getState().setVaultRoot(root);
+    }
     set({ isLoading: true, vaultRoot: root, unwatch: null });
 
     const driver = get().driver;
@@ -141,6 +150,7 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   },
 
   setVaultRoot: async (path: string) => {
+    useSettingsStore.getState().setVaultRoot(path);
     await get().initVault(path);
   },
 

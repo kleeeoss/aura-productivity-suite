@@ -1,9 +1,12 @@
+mod migration;
+mod oauth;
 mod vault;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
     .manage(vault::VaultWatcherState::new())
+    .plugin(tauri_plugin_sql::Builder::default().build())
     .setup(|app| {
       if cfg!(debug_assertions) {
         let _ = app.handle().plugin(
@@ -25,6 +28,9 @@ pub fn run() {
       vault::vault_search,
       vault::vault_watch_start,
       vault::vault_watch_stop,
+      oauth::start_oauth_loopback,
+      oauth::open_url_in_browser,
+      migration::write_migration_snapshot,
     ])
     .run(tauri::generate_context!())
     .expect("error while running tauri application");

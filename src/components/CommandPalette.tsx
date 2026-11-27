@@ -48,7 +48,7 @@ export const CommandPalette = () => {
     { id: 'quick-note', name: 'Create New Note', icon: <FileText size={18} />, action: () => setActiveTab('notes'), keywords: ['new note', 'create', 'add'], type: 'action' },
   ];
 
-  const taskCommands: Command[] = tasks.map(task => ({
+  const taskCommands: Command[] = tasks.filter(task => !task.deletedAt).map(task => ({
     id: `task-${task.id}`,
     name: `Task: ${task.title}`,
     icon: <CheckSquare size={18} />,
@@ -69,7 +69,7 @@ export const CommandPalette = () => {
     type: 'note'
   }));
 
-  const habitCommands: Command[] = habits.map(habit => ({
+  const habitCommands: Command[] = habits.filter(habit => !habit.deletedAt).map(habit => ({
     id: `habit-${habit.id}`,
     name: `Habit: ${habit.name}`,
     icon: <Target size={18} />,
@@ -78,7 +78,7 @@ export const CommandPalette = () => {
     type: 'action'
   }));
 
-  const journalCommands: Command[] = Object.values(entries).map(entry => ({
+  const journalCommands: Command[] = Object.values(entries).filter(entry => !entry.deletedAt).map(entry => ({
     id: `journal-${entry.id}`,
     name: `Journal: ${entry.date}`,
     icon: <BookOpen size={18} />,

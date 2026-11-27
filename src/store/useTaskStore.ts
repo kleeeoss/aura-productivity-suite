@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { createAuraStorage, createStoreRehydrateHandler } from '../storage/storageRegistry';
 import { useActivityStore } from './useActivityStore';
 
 export type Priority = 'low' | 'medium' | 'high';
@@ -25,6 +26,8 @@ export interface Task {
   notes: string;
   subtasks: Subtask[];
   createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
   completedAt?: string; // ISO string when finished
   timeSpentMinutes?: number; // Total focus minutes logged
   colorLabel?: string; // Optional hex color code
@@ -39,7 +42,8 @@ export interface Project {
 interface TaskState {
   tasks: Task[];
   projects: Project[];
-  addTask: (task: Omit<Task, 'id' | 'createdAt'>) => void;
+  _hasHydrated: boolean;
+  addTask: (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'> & { updatedAt?: string; deletedAt?: string | null }) => void;
   updateTask: (id: string, updates: Partial<Task>) => void;
   deleteTask: (id: string) => void;
   moveTask: (id: string, status: TaskStatus) => void;
@@ -54,14 +58,18 @@ export const useTaskStore = create<TaskState>()(
     (set) => ({
       tasks: [],
       projects: [],
+      _hasHydrated: false,
       addTask: (task) => {
+        const now = new Date().toISOString();
         set((state) => ({
           tasks: [
             ...state.tasks,
             {
               ...task,
               id: crypto.randomUUID(),
-              createdAt: new Date().toISOString(),
+              createdAt: now,
+              updatedAt: task.updatedAt || now,
+              deletedAt: task.deletedAt ?? null,
             },
           ],
         }));
@@ -83,16 +91,24 @@ export const useTaskStore = create<TaskState>()(
             ? { completedAt: undefined }
             : {};
 
+          const now = new Date().toISOString();
           return {
             tasks: state.tasks.map((t) =>
-              t.id === id ? { ...t, ...updates, ...completionUpdates } : t
+              t.id === id ? { ...t, ...updates, ...completionUpdates, updatedAt: updates.updatedAt || now } : t
             ),
           };
         }),
       deleteTask: (id) =>
-        set((state) => ({
-          tasks: state.tasks.filter((t) => t.id !== id),
-        })),
+        set((state) => {
+          const now = new Date().toISOString();
+          return {
+            tasks: state.tasks.map((t) =>
+              t.id === id
+                ? { ...t, deletedAt: now, updatedAt: now }
+                : t
+            ),
+          };
+        }),
       moveTask: (id, status) =>
         set((state) => {
           const task = state.tasks.find((t) => t.id === id);
@@ -103,12 +119,14 @@ export const useTaskStore = create<TaskState>()(
             useActivityStore.getState().logActivity('task', `Completed task: ${task.title}`);
           }
 
+          const now = new Date().toISOString();
           return {
             tasks: state.tasks.map((t) =>
               t.id === id
                 ? {
                     ...t,
                     status,
+                    updatedAt: now,
                     completedAt: isMarkingDone
                       ? new Date().toISOString()
                       : isUnmarkingDone
@@ -120,25 +138,52 @@ export const useTaskStore = create<TaskState>()(
           };
         }),
       addTimeSpent: (id, minutes) =>
-        set((state) => ({
-          tasks: state.tasks.map((t) =>
-            t.id === id
-              ? { ...t, timeSpentMinutes: (t.timeSpentMinutes || 0) + minutes }
-              : t
-          ),
-        })),
+        set((state) => {
+          const now = new Date().toISOString();
+          return {
+            tasks: state.tasks.map((t) =>
+              t.id === id
+                ? { ...t, timeSpentMinutes: (t.timeSpentMinutes || 0) + minutes, updatedAt: now }
+                : t
+            ),
+          };
+        }),
       addProject: (name, color) => 
         set((state) => ({
           projects: [...state.projects, { id: crypto.randomUUID(), name, color }]
         })),
       deleteProject: (id) =>
-        set((state) => ({
-          projects: state.projects.filter(p => p.id !== id),
-          tasks: state.tasks.map(t => t.projectId === id ? { ...t, projectId: null } : t)
-        }))
+        set((state) => {
+          const now = new Date().toISOString();
+          return {
+            projects: state.projects.filter(p => p.id !== id),
+            tasks: state.tasks.map(t => t.projectId === id ? { ...t, projectId: null, updatedAt: now } : t)
+          };
+        })
     }),
     {
       name: 'task-storage',
+      storage: createAuraStorage(),
+      skipHydration: true,
+      partialize: (state) => {
+        const copy = { ...state };
+        delete (copy as Partial<TaskState>)._hasHydrated;
+        return copy;
+      },
+      merge: (persistedState: any, currentState) => {
+        const loadedTasks: Task[] = (persistedState?.tasks || []).map((t: any) => ({
+          ...t,
+          updatedAt: t.updatedAt || t.createdAt || new Date().toISOString(),
+          deletedAt: t.deletedAt ?? null,
+        }));
+        return {
+          ...currentState,
+          ...persistedState,
+          tasks: loadedTasks,
+          _hasHydrated: true,
+        };
+      },
+      onRehydrateStorage: createStoreRehydrateHandler('useTaskStore', 'task-storage'),
     }
   )
 );
