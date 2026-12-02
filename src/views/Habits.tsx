@@ -375,7 +375,7 @@ const Habits = () => {
               right: 0,
               bottom: 0,
               width: '400px',
-              maxWidth: '100vw',
+              maxWidth: '100%',
               background: 'var(--drawer-bg, var(--surface-1))',
               borderLeft: '1px solid var(--border-color, var(--glass-border))',
               zIndex: 50,

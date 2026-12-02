@@ -1,10 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Titlebar } from './components/Titlebar';
 import { CommandPalette } from './components/CommandPalette';
 import { MiniPlayer } from './components/MiniPlayer';
+import { QuickCaptureView } from './components/QuickCaptureView';
 import { useAppStore } from './store/useAppStore';
 import { useSettingsStore } from './store/useSettingsStore';
+import { useTaskStore } from './store/useTaskStore';
+import { useProjectStore } from './store/useProjectStore';
 import { useTimer } from './hooks/useTimer';
 import { AnimatePresence, motion } from 'framer-motion';
 import { getThemeWorld, getThemeSurfaceTokens, computeAccessibleTextOnColor, THEME_MODE_TOKENS } from './utils/multiverseTheme';
@@ -12,6 +15,7 @@ import { getThemeWorld, getThemeSurfaceTokens, computeAccessibleTextOnColor, THE
 import Dashboard from './views/Dashboard';
 import Focus from './views/Focus';
 import Tasks from './views/Tasks';
+import Projects from './views/Projects';
 import Notes from './views/Notes';
 import Habits from './views/Habits';
 import Journal from './views/Journal';
@@ -26,7 +30,12 @@ import { bootstrapAppPersistence, usePersistenceBootState } from './storage/boot
 function App() {
   const { isHydrated, error: bootError } = usePersistenceBootState();
   const { isFocusModeActive, activeTab } = useAppStore();
-  const { theme, mode, font, accentColor, disableAnimations, reduceMotion, uiScale, focusSpaces, setActiveSpace } = useSettingsStore();
+  const { theme, mode, font, accentColor, disableAnimations, reduceMotion, uiScale, focusSpaces, setActiveSpace, minimizeToTray, quickNoteShortcut } = useSettingsStore();
+  const [isQuickCaptureModalOpen, setIsQuickCaptureModalOpen] = useState(false);
+
+  const isQuickNoteWindow =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('window') === 'quick-note';
   
   // Mount global timer
   useTimer();
@@ -157,7 +166,68 @@ function App() {
     } else {
       document.documentElement.classList.remove('reduce-motion');
     }
-  }, [isHydrated, theme, mode, font, accentColor, disableAnimations, reduceMotion, uiScale]);
+
+    // Sync theme/mode/accent changes from main window to pre-warmed quick-note window
+    if (
+      isHydrated &&
+      !isQuickNoteWindow &&
+      typeof window !== 'undefined' &&
+      '__TAURI_INTERNALS__' in window
+    ) {
+      void import('@tauri-apps/api/event')
+        .then(({ emit }) => emit('aura:settings-changed', { theme, mode, accentColor }))
+        .catch(() => {});
+    }
+  }, [isHydrated, isQuickNoteWindow, theme, mode, font, accentColor, disableAnimations, reduceMotion, uiScale]);
+
+  // Listen for Quick Capture updates & open modal requests
+  useEffect(() => {
+    if (!isHydrated || isQuickNoteWindow) return;
+    const handleOpenCapture = () => setIsQuickCaptureModalOpen(true);
+    const handleCaptureUpdated = () => {
+      void Promise.all([
+        useTaskStore.persist.rehydrate(),
+        useProjectStore.persist.rehydrate(),
+      ]);
+      void useNoteStore.getState().scanVaultFiles();
+    };
+
+    window.addEventListener('aura:open-quick-capture', handleOpenCapture);
+    window.addEventListener('aura:quick-capture-updated', handleCaptureUpdated);
+
+    let unlistenTauri: (() => void) | undefined;
+    if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+      void import('@tauri-apps/api/event')
+        .then(({ listen }) => listen('aura:quick-capture-updated', handleCaptureUpdated))
+        .then((fn) => {
+          unlistenTauri = fn;
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      window.removeEventListener('aura:open-quick-capture', handleOpenCapture);
+      window.removeEventListener('aura:quick-capture-updated', handleCaptureUpdated);
+      unlistenTauri?.();
+    };
+  }, [isHydrated, isQuickNoteWindow]);
+
+  // Sync desktop tray & global shortcut config to Rust backend on startup / change
+  useEffect(() => {
+    if (!isHydrated || isQuickNoteWindow) return;
+    if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return;
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    if (isAndroid) return;
+
+    void import('@tauri-apps/api/core')
+      .then(async ({ invoke }) => {
+        await invoke('set_minimize_to_tray', { enabled: minimizeToTray }).catch(() => {});
+        if (quickNoteShortcut) {
+          await invoke('update_quick_note_shortcut', { shortcut: quickNoteShortcut }).catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }, [isHydrated, isQuickNoteWindow, minimizeToTray, quickNoteShortcut]);
 
   if (bootError) {
     return (
@@ -209,11 +279,16 @@ function App() {
     );
   }
 
+  if (isQuickNoteWindow) {
+    return <QuickCaptureView isStandaloneWindow />;
+  }
+
   const renderTab = () => {
     switch (activeTab) {
       case 'dashboard': return <Dashboard />;
       case 'focus': return <Focus />;
       case 'tasks': return <Tasks />;
+      case 'projects': return <Projects />;
       case 'notes': return <Notes />;
       case 'habits': return <Habits />;
       case 'journal': return <Journal />;
@@ -224,10 +299,14 @@ function App() {
   };
 
   const activeWorld = getThemeWorld(theme);
-  const scale = uiScale / 100;
+  const safeScalePct = Math.min(150, Math.max(80, Number(uiScale) || 100));
+  const scale = safeScalePct / 100;
 
   return (
-    <div className="aura-app-frame">
+    <div
+      className="aura-app-frame"
+      style={{ '--aura-ui-scale': String(scale) } as CSSProperties}
+    >
       <Titlebar />
       <div className="aura-workspace-viewport">
         <div
@@ -254,10 +333,41 @@ function App() {
               </motion.div>
             </AnimatePresence>
           </div>
-          <CommandPalette />
-          <MiniPlayer />
-          <MobileNavBar />
         </div>
+        <CommandPalette />
+        <MiniPlayer />
+        <MobileNavBar />
+        {isQuickCaptureModalOpen && (
+          <div
+            className="command-palette-backdrop"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(0, 0, 0, 0.65)',
+              backdropFilter: 'blur(6px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '16px',
+              zIndex: 1350,
+            }}
+            onClick={() => setIsQuickCaptureModalOpen(false)}
+          >
+            <div
+              className="glass-panel"
+              style={{
+                width: 'min(520px, 100%)',
+                maxHeight: '85vh',
+                overflowY: 'auto',
+                borderRadius: '14px',
+                border: '1px solid var(--border-color, var(--glass-border))',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <QuickCaptureView onClose={() => setIsQuickCaptureModalOpen(false)} />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

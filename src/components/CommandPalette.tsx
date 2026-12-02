@@ -36,6 +36,8 @@ export const CommandPalette = () => {
   const baseCommands: Command[] = [
     { id: 'nav-dashboard', name: 'Go to Dashboard', icon: <Home size={18} />, action: () => setActiveTab('dashboard'), keywords: ['home', 'start'], type: 'nav' },
     { id: 'nav-tasks', name: 'Go to Tasks', icon: <CheckSquare size={18} />, action: () => setActiveTab('tasks'), keywords: ['todo', 'kanban'], type: 'nav' },
+    { id: 'nav-projects', name: 'Go to Projects', icon: <Target size={18} />, action: () => setActiveTab('projects'), keywords: ['projects', 'roadmap', 'milestones'], type: 'nav' },
+    { id: 'open-quick-capture', name: 'Open Quick Capture', icon: <Sparkles size={18} />, action: () => window.dispatchEvent(new CustomEvent('aura:open-quick-capture')), keywords: ['quick note', 'capture', 'inbox'], type: 'action' },
     { id: 'nav-focus', name: 'Go to Focus', icon: <Clock size={18} />, action: () => setActiveTab('focus'), keywords: ['pomodoro', 'timer', 'music', 'noise'], type: 'nav' },
     { id: 'nav-notes', name: 'Go to Notes', icon: <FileText size={18} />, action: () => setActiveTab('notes'), keywords: ['write', 'markdown'], type: 'nav' },
     { id: 'nav-journal', name: 'Go to Journal', icon: <BookOpen size={18} />, action: () => setActiveTab('journal'), keywords: ['diary', 'intentions', 'reflections', 'mood'], type: 'nav' },

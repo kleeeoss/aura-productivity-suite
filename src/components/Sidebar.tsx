@@ -12,6 +12,7 @@ import {
   Search,
   PanelLeftClose,
   PanelLeftOpen,
+  FolderKanban,
 } from 'lucide-react';
 import { SyncStatusBadge } from './SyncStatusBadge';
 
@@ -19,6 +20,7 @@ const navItems: { id: Tab; label: string; icon: typeof Home }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: Home },
   { id: 'focus', label: 'Focus', icon: Focus },
   { id: 'tasks', label: 'Tasks', icon: CheckSquare },
+  { id: 'projects', label: 'Projects', icon: FolderKanban },
   { id: 'notes', label: 'Notes', icon: FileText },
   { id: 'habits', label: 'Habits', icon: Activity },
   { id: 'journal', label: 'Journal', icon: BookOpen },

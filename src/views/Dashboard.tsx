@@ -119,107 +119,114 @@ function resolveWidgetSpans(widget: DashboardWidgetConfig): { colSpan: WidgetCol
 
 const PRESET_SPAN_SET = new Set<number>(WIDTH_PRESETS.map((p) => p.span));
 
-const WeatherCalendarWidget: React.FC<{
-  colSpan: WidgetColSpan;
-  isMobile: boolean;
+const CalendarWidgetCard: React.FC<{
   calendarDate: Date;
   onCalendarChange: (date: Date) => void;
+}> = ({ calendarDate, onCalendarChange }) => (
+  <GlassPanel
+    data-testid="dashboard-calendar-card"
+    className="dashboard-calendar-widget"
+    style={{
+      padding: '16px',
+      width: '100%',
+      height: '100%',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '10px',
+    }}
+  >
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600 }}>Calendar</h3>
+      <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+        {format(calendarDate, 'MMM d, yyyy')}
+      </span>
+    </div>
+    <CompactCalendar value={calendarDate} onChange={onCalendarChange} />
+  </GlassPanel>
+);
+
+const WeatherWidgetCard: React.FC<{
+  colSpan: WidgetColSpan;
   weather: WeatherData | null;
   weatherError: string | null;
   tempUnit: 'celsius' | 'fahrenheit';
-}> = ({ colSpan, isMobile, calendarDate, onCalendarChange, weather, weatherError, tempUnit }) => {
-  const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const [measuredWidth, setMeasuredWidth] = useState(0);
-
-  useEffect(() => {
-    const el = wrapperRef.current;
-    if (!el) return;
-    const syncWidth = () => setMeasuredWidth(el.clientWidth);
-    syncWidth();
-    if (typeof ResizeObserver !== 'undefined') {
-      const obs = new ResizeObserver(syncWidth);
-      obs.observe(el);
-      return () => obs.disconnect();
-    }
-  }, []);
-
-  // Keep Calendar + Weather side-by-side at compact 4-5+ col desktop sizes; stack only when truly narrow or mobile
-  const stackInner = isMobile || (measuredWidth > 0 ? measuredWidth < 400 : colSpan < 4);
-
-  return (
-    <div
-      ref={wrapperRef}
-      data-testid="weather-widget-grid"
-      style={{
-        display: 'grid',
-        gridTemplateColumns: stackInner ? '1fr' : 'minmax(225px, 270px) minmax(150px, 1fr)',
-        gap: '14px',
-        alignItems: 'start',
-      }}
-    >
-      <GlassPanel
-        data-testid="dashboard-calendar-card"
-        style={{ padding: '16px', width: '100%', maxWidth: '320px' }}
+}> = ({ colSpan, weather, weatherError, tempUnit }) => (
+  <GlassPanel
+    data-testid="dashboard-weather-card"
+    style={{
+      padding: '18px',
+      width: '100%',
+      height: '100%',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '14px',
+    }}
+  >
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600 }}>Weather</h3>
+      {weather?.isOffline && (
+        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', padding: '2px 7px', borderRadius: '4px', background: 'var(--surface-2, var(--glass-bg))', border: '1px solid var(--border-color, var(--glass-border))' }}>
+          {weather.isCachedOffline ? 'Cached' : 'Offline'}
+        </span>
+      )}
+    </div>
+    {weather ? (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: colSpan >= 7 ? 'row' : 'column',
+          alignItems: colSpan >= 7 ? 'center' : 'stretch',
+          justifyContent: 'space-between',
+          gap: '16px',
+          flex: 1,
+          width: '100%',
+        }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-          <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600 }}>Calendar</h3>
-          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-            {format(calendarDate, 'MMM d, yyyy')}
-          </span>
-        </div>
-        <CompactCalendar value={calendarDate} onChange={onCalendarChange} />
-      </GlassPanel>
-
-      <GlassPanel
-        data-testid="dashboard-weather-card"
-        style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px', alignSelf: 'start' }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600 }}>Weather</h3>
-          {weather?.isOffline && (
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', padding: '2px 7px', borderRadius: '4px', background: 'var(--surface-2, var(--glass-bg))', border: '1px solid var(--border-color, var(--glass-border))' }}>
-              {weather.isCachedOffline ? 'Cached' : 'Offline'}
-            </span>
-          )}
-        </div>
-        {weather ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
-              <div>
-                <div style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>{weather.city}</div>
-                <div className="tabular-nums" style={{ fontSize: '2.2rem', fontWeight: 700, lineHeight: 1.15 }}>
-                  {weather.temp}°{tempUnit === 'celsius' ? 'C' : 'F'}
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.92rem', fontWeight: 500 }}>
-                  {renderWeatherIcon(weather.conditionType)}
-                  <span>{weather.condition}</span>
-                </div>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Feels like {weather.feelsLike}°</span>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', paddingTop: '12px', borderTop: '1px solid var(--border-color, var(--glass-border))' }}>
-              <div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Humidity</div>
-                <div className="tabular-nums" style={{ fontWeight: 500, fontSize: '0.88rem' }}>{weather.humidity}%</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Wind</div>
-                <div className="tabular-nums" style={{ fontWeight: 500, fontSize: '0.88rem' }}>{weather.windSpeed} km/h</div>
-              </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>{weather.city}</div>
+            <div className="tabular-nums" style={{ fontSize: '2.2rem', fontWeight: 700, lineHeight: 1.15 }}>
+              {weather.temp}°{tempUnit === 'celsius' ? 'C' : 'F'}
             </div>
           </div>
-        ) : weatherError ? (
-          <p style={{ color: 'var(--danger)', margin: 0, fontSize: '0.85rem' }}>Weather unavailable offline.</p>
-        ) : (
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Loading weather...</p>
-        )}
-      </GlassPanel>
-    </div>
-  );
-};
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.92rem', fontWeight: 500 }}>
+              {renderWeatherIcon(weather.conditionType)}
+              <span>{weather.condition}</span>
+            </div>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Feels like {weather.feelsLike}°</span>
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            gap: '24px',
+            flexWrap: 'wrap',
+            paddingTop: colSpan >= 7 ? 0 : '12px',
+            paddingLeft: colSpan >= 7 ? '18px' : 0,
+            borderTop: colSpan >= 7 ? 'none' : '1px solid var(--border-color, var(--glass-border))',
+            borderLeft: colSpan >= 7 ? '1px solid var(--border-color, var(--glass-border))' : 'none',
+            marginTop: colSpan >= 7 ? 0 : 'auto',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Humidity</div>
+            <div className="tabular-nums" style={{ fontWeight: 500, fontSize: '0.88rem' }}>{weather.humidity}%</div>
+          </div>
+          <div>
+            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Wind</div>
+            <div className="tabular-nums" style={{ fontWeight: 500, fontSize: '0.88rem' }}>{weather.windSpeed} km/h</div>
+          </div>
+        </div>
+      </div>
+    ) : weatherError ? (
+      <p style={{ color: 'var(--danger)', margin: 0, fontSize: '0.85rem' }}>Weather unavailable offline.</p>
+    ) : (
+      <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Loading weather...</p>
+    )}
+  </GlassPanel>
+);
 
 interface SortableWidgetProps {
   widget: DashboardWidgetConfig;
@@ -844,13 +851,17 @@ const Dashboard: React.FC = () => {
       case 'habits': return renderHabitsWidget();
       case 'tasks': return renderTasksWidget(rowSpan);
       case 'activity': return renderActivityWidget(rowSpan);
-      case 'weather':
+      case 'calendar':
         return (
-          <WeatherCalendarWidget
-            colSpan={colSpan}
-            isMobile={isMobile}
+          <CalendarWidgetCard
             calendarDate={calendarDate}
             onCalendarChange={setCalendarDate}
+          />
+        );
+      case 'weather':
+        return (
+          <WeatherWidgetCard
+            colSpan={colSpan}
             weather={weather}
             weatherError={weatherError}
             tempUnit={tempUnit}
@@ -911,13 +922,20 @@ const Dashboard: React.FC = () => {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, auto)',
+              gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(5, auto)',
               gap: '8px',
               width: isMobile ? '100%' : 'auto',
             }}
           >
             <button type="button" className="glass-button primary" onClick={() => setActiveTab('tasks')}>
               <Plus size={15} /> New Task
+            </button>
+            <button
+              type="button"
+              className="glass-button"
+              onClick={() => window.dispatchEvent(new CustomEvent('aura:open-quick-capture'))}
+            >
+              <Plus size={15} /> Capture
             </button>
             <button type="button" className="glass-button" onClick={() => setActiveTab('focus')}>
               <Play size={15} /> Focus

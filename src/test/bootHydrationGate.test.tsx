@@ -16,6 +16,7 @@ import {
 } from '../storage/bootstrap';
 import { useAppStore } from '../store/useAppStore';
 import { useTaskStore } from '../store/useTaskStore';
+import { useProjectStore } from '../store/useProjectStore';
 import { useHabitStore } from '../store/useHabitStore';
 import { useJournalStore } from '../store/useJournalStore';
 import { useFocusStore } from '../store/useFocusStore';
@@ -64,6 +65,7 @@ describe('M2 Boot Hydration Gate & 8 Structured Stores', () => {
       _hasHydrated: false,
     });
     useTaskStore.setState({ tasks: [], projects: [], _hasHydrated: false });
+    useProjectStore.setState({ projects: [], _hasHydrated: false });
     useHabitStore.setState({ habits: [], achievements: [], _hasHydrated: false });
     useJournalStore.setState({ entries: {}, _hasHydrated: false });
     useFocusStore.setState({ totalFocusTime: 0, _hasHydrated: false });
@@ -84,6 +86,7 @@ describe('M2 Boot Hydration Gate & 8 Structured Stores', () => {
       useSettingsStore,
       useAppStore,
       useTaskStore,
+      useProjectStore,
       useHabitStore,
       useJournalStore,
       useFocusStore,
@@ -419,6 +422,7 @@ describe('M2 Boot Hydration Gate & 8 Structured Stores', () => {
       useSettingsStore,
       useAppStore,
       useTaskStore,
+      useProjectStore,
       useHabitStore,
       useJournalStore,
       useFocusStore,
@@ -652,6 +656,7 @@ describe('M2 Boot Hydration Gate & 8 Structured Stores', () => {
       useSettingsStore,
       useAppStore,
       useTaskStore,
+      useProjectStore,
       useHabitStore,
       useJournalStore,
       useFocusStore,

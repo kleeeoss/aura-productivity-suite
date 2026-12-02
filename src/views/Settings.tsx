@@ -8,6 +8,7 @@ import { useAppStore } from '../store/useAppStore';
 import { useSyncStore } from '../store/useSyncStore';
 import { useNoteStore } from '../store/useNoteStore';
 import { useTaskStore } from '../store/useTaskStore';
+import { useProjectStore } from '../store/useProjectStore';
 import { useHabitStore } from '../store/useHabitStore';
 import { useJournalStore } from '../store/useJournalStore';
 import { useFocusStore } from '../store/useFocusStore';
@@ -74,7 +75,10 @@ const Settings = () => {
     setDefaultShortBreakLength, setDefaultLongBreakLength, uiScale, setUiScale,
     customClientId, setCustomClientId,
     pauseLargeAttachmentsOnMetered, setPauseLargeAttachmentsOnMetered,
-    meteredAttachmentThresholdMB, setMeteredAttachmentThresholdMB
+    meteredAttachmentThresholdMB, setMeteredAttachmentThresholdMB,
+    minimizeToTray, setMinimizeToTray,
+    quickNoteShortcut, setQuickNoteShortcut,
+    quickCaptureAppendInbox, setQuickCaptureAppendInbox,
   } = useSettingsStore();
 
   const {
@@ -127,6 +131,8 @@ const Settings = () => {
   const vaultRootFromNotes = useNoteStore((s) => s.vaultRoot);
   const setVaultRoot = useNoteStore((s) => s.setVaultRoot);
   const [vaultPathInput, setVaultPathInput] = useState(vaultRootFromNotes || 'AURA Notes');
+  const [shortcutInput, setShortcutInput] = useState(quickNoteShortcut || 'CommandOrControl+Shift+Space');
+  const [shortcutStatus, setShortcutStatus] = useState<string | null>(null);
 
   React.useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth <= 768);
@@ -298,6 +304,7 @@ const Settings = () => {
         { key: 'settings-storage', store: useSettingsStore },
         { key: 'app-storage-v2', store: useAppStore },
         { key: 'task-storage', store: useTaskStore },
+        { key: 'project-storage', store: useProjectStore },
         { key: 'habit-storage', store: useHabitStore },
         { key: 'journal-storage-v2', store: useJournalStore },
         { key: 'focus-storage-v2', store: useFocusStore },
@@ -481,6 +488,7 @@ const Settings = () => {
 
     const appState = useAppStore.getState();
     const taskState = useTaskStore.getState();
+    const projectState = useProjectStore.getState();
     const habitState = useHabitStore.getState();
     const journalState = useJournalStore.getState();
     const focusState = useFocusStore.getState();
@@ -498,6 +506,10 @@ const Settings = () => {
       }),
       'task-storage': JSON.stringify({
         state: { tasks: taskState.tasks, projects: taskState.projects },
+        version: 0,
+      }),
+      'project-storage': JSON.stringify({
+        state: { projects: projectState.projects },
         version: 0,
       }),
       'habit-storage': JSON.stringify({
@@ -568,6 +580,7 @@ const Settings = () => {
       // 1. Reset in-memory user-data stores and await their queued persistence writes
       await Promise.all([
         Promise.resolve(useTaskStore.setState({ tasks: [], projects: [] })),
+        Promise.resolve(useProjectStore.setState({ projects: [] })),
         Promise.resolve(useHabitStore.setState({ habits: [], achievements: [] })),
         Promise.resolve(useJournalStore.setState({ entries: {} })),
         Promise.resolve(
@@ -608,6 +621,7 @@ const Settings = () => {
       await driver.init();
       const userDataKeys = [
         'task-storage',
+        'project-storage',
         'habit-storage',
         'note-storage',
         'journal-storage-v2',
@@ -630,6 +644,7 @@ const Settings = () => {
       // 1. Reset all 8 structured Zustand stores to factory defaults and await their writes before wiping
       await Promise.all([
         Promise.resolve(useTaskStore.setState({ tasks: [], projects: [] })),
+        Promise.resolve(useProjectStore.setState({ projects: [] })),
         Promise.resolve(useHabitStore.setState({ habits: [], achievements: [] })),
         Promise.resolve(useJournalStore.setState({ entries: {} })),
         Promise.resolve(
@@ -691,6 +706,9 @@ const Settings = () => {
             focusSpaces: DEFAULT_FOCUS_SPACES,
             activeSpaceId: 'deep-code',
             dashboardWidgets: DEFAULT_DASHBOARD_WIDGETS,
+            minimizeToTray: true,
+            quickNoteShortcut: 'CommandOrControl+Shift+Space',
+            quickCaptureAppendInbox: false,
           })
         ),
         Promise.resolve(
@@ -1200,6 +1218,84 @@ const Settings = () => {
           Save Vault Folder
         </button>
       </form>
+
+      <div
+        style={{
+          marginTop: '18px',
+          paddingTop: '16px',
+          borderTop: '1px solid var(--border-color, var(--glass-border))',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+        }}
+      >
+        <h3 style={{ margin: 0, fontSize: '0.94rem', fontWeight: 600 }}>
+          Quick Capture & Desktop Tray
+        </h3>
+
+        <Checkbox
+          label="Minimize to System Tray instead of quitting when closing main window"
+          checked={minimizeToTray}
+          onChange={async (checked) => {
+            setMinimizeToTray(checked);
+            if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+              try {
+                const { invoke } = await import('@tauri-apps/api/core');
+                await invoke('set_minimize_to_tray', { enabled: checked });
+              } catch {
+                // Ignore on non-desktop runtimes
+              }
+            }
+          }}
+        />
+
+        <Checkbox
+          label="Quick Note appends entries to Quick Notes/Inbox.md by default"
+          checked={quickCaptureAppendInbox}
+          onChange={(checked) => setQuickCaptureAppendInbox(checked)}
+        />
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const clean = shortcutInput.trim();
+            if (!clean) return;
+            setShortcutStatus(null);
+            if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+              try {
+                const { invoke } = await import('@tauri-apps/api/core');
+                await invoke('update_quick_note_shortcut', { shortcut: clean });
+                setQuickNoteShortcut(clean);
+                toast('Global Quick Note shortcut updated', 'success');
+              } catch (err) {
+                const msg = err instanceof Error ? err.message : String(err);
+                setShortcutStatus(`Could not bind hotkey: ${msg}`);
+                toast('Hotkey registration conflict', 'error');
+              }
+            } else {
+              setQuickNoteShortcut(clean);
+              toast('Shortcut saved (applies on Desktop)', 'info');
+            }
+          }}
+          style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}
+        >
+          <input
+            type="text"
+            className="glass-input"
+            value={shortcutInput}
+            onChange={(e) => setShortcutInput(e.target.value)}
+            placeholder="CommandOrControl+Shift+Space"
+            aria-label="Global Quick Note Shortcut"
+            style={{ flex: 1, minWidth: '220px', fontFamily: 'var(--font-mono)' }}
+          />
+          <button type="submit" className="glass-button">
+            Apply Hotkey
+          </button>
+        </form>
+        {shortcutStatus && (
+          <div style={{ fontSize: '0.78rem', color: 'var(--danger)' }}>{shortcutStatus}</div>
+        )}
+      </div>
     </GlassPanel>
   );
 
@@ -1557,9 +1653,11 @@ const Settings = () => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px', fontSize: '0.84rem' }}>
           {[
             ['Command Palette', 'Ctrl / Cmd + K'],
+            ['Note Quick Switcher', 'Ctrl / Cmd + O'],
             ['Cycle Note Mode', 'Ctrl / Cmd + E'],
             ['Note Fullscreen', 'F11 / Ctrl+Shift+F'],
             ['Switch Focus Space', 'Ctrl / Cmd + 1..3'],
+            ['Global Quick Note', quickNoteShortcut || 'Ctrl+Shift+Space'],
           ].map(([label, keys]) => (
             <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: 'var(--surface-2, var(--glass-bg))', borderRadius: '7px', border: '1px solid var(--border-color, var(--glass-border))' }}>
               <span style={{ color: 'var(--text-secondary)' }}>{label}</span>

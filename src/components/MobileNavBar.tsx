@@ -13,6 +13,8 @@ import {
   Settings as SettingsIcon,
   Plus,
   PenTool,
+  FolderKanban,
+  Zap,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SyncStatusBadge } from './SyncStatusBadge';
@@ -31,6 +33,7 @@ const primaryNavItems: NavItem[] = [
 ];
 
 const secondaryNavItems: NavItem[] = [
+  { id: 'projects', label: 'Projects', icon: FolderKanban },
   { id: 'journal', label: 'Journal', icon: BookOpen },
   { id: 'habits', label: 'Habits', icon: Activity },
   { id: 'statistics', label: 'Statistics', icon: BarChart2 },
@@ -314,6 +317,28 @@ export const MobileNavBar: React.FC = () => {
                     >
                       <PenTool size={18} color="var(--accent-primary)" />
                       <span>New Note</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIsDrawerOpen(false);
+                        window.dispatchEvent(new CustomEvent('aura:open-quick-capture'));
+                      }}
+                      className="glass-button primary"
+                      style={{
+                        gridColumn: '1 / -1',
+                        minHeight: '48px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '10px',
+                        padding: '10px 14px',
+                        borderRadius: '12px',
+                        fontSize: '0.88rem',
+                        fontWeight: 600,
+                      }}
+                    >
+                      <Zap size={18} />
+                      <span>Quick Capture</span>
                     </button>
                   </div>
                 </div>

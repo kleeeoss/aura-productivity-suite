@@ -8,10 +8,16 @@ interface MemoryNode {
   size: number;
 }
 
+interface MemoryBinaryNode {
+  bytes: Uint8Array;
+  updatedAt: string;
+}
+
 export class MemoryVaultDriver implements IVaultDriver {
   readonly name = 'MemoryVaultDriver';
   private vaultRoot = '/virtual/vault';
   private files = new Map<string, MemoryNode>();
+  private binaryFiles = new Map<string, MemoryBinaryNode>();
   private watchCallbacks = new Set<(event: VaultWatchEvent) => void>();
 
   getVaultRoot(): string {
@@ -60,6 +66,20 @@ export class MemoryVaultDriver implements IVaultDriver {
         size: node.size,
         updatedAt: node.updatedAt,
         frontmatter,
+      });
+    }
+
+    for (const [normPath, binNode] of this.binaryFiles.entries()) {
+      if (normPath.startsWith('.trash') || normPath.startsWith('.git')) {
+        continue;
+      }
+      const name = normPath.split('/').pop() || normPath;
+      results.push({
+        path: normPath,
+        name,
+        isDirectory: false,
+        size: binNode.bytes.byteLength,
+        updatedAt: binNode.updatedAt,
       });
     }
 
@@ -186,7 +206,11 @@ export class MemoryVaultDriver implements IVaultDriver {
     const results: VaultSearchResult[] = [];
 
     for (const [path, node] of this.files.entries()) {
-      if (node.isDirectory || path.startsWith('.trash') || !path.endsWith('.md')) {
+      if (
+        node.isDirectory ||
+        path.startsWith('.trash') ||
+        !/\.(md|markdown|html|htm)$/i.test(path)
+      ) {
         continue;
       }
 
@@ -217,7 +241,11 @@ export class MemoryVaultDriver implements IVaultDriver {
 
     const backlinks: string[] = [];
     for (const [path, node] of this.files.entries()) {
-      if (node.isDirectory || path.startsWith('.trash') || !path.endsWith('.md')) {
+      if (
+        node.isDirectory ||
+        path.startsWith('.trash') ||
+        !/\.(md|markdown|html|htm)$/i.test(path)
+      ) {
         continue;
       }
       if (regex.test(node.content)) {
@@ -248,6 +276,29 @@ export class MemoryVaultDriver implements IVaultDriver {
 
   clear(): void {
     this.files.clear();
+    this.binaryFiles.clear();
+  }
+
+  async writeBinaryAsset(relativePath: string, bytes: Uint8Array): Promise<void> {
+    const norm = this.normalize(relativePath);
+    const now = new Date().toISOString();
+    const parts = norm.split('/');
+    for (let i = 1; i < parts.length; i++) {
+      const parent = parts.slice(0, i).join('/');
+      if (!this.files.has(parent)) {
+        this.files.set(parent, { content: '', updatedAt: now, isDirectory: true, size: 0 });
+      }
+    }
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    this.binaryFiles.set(norm, { bytes: copy, updatedAt: now });
+    this.emit('create', norm);
+  }
+
+  async readBinaryAsset(relativePath: string): Promise<Uint8Array | null> {
+    const norm = this.normalize(relativePath);
+    const node = this.binaryFiles.get(norm);
+    return node ? new Uint8Array(node.bytes) : null;
   }
 }
 

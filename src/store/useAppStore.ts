@@ -2,7 +2,16 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { createAuraStorage, createStoreRehydrateHandler } from '../storage/storageRegistry';
 
-export type Tab = 'dashboard' | 'focus' | 'tasks' | 'notes' | 'habits' | 'journal' | 'statistics' | 'settings';
+export type Tab =
+  | 'dashboard'
+  | 'focus'
+  | 'projects'
+  | 'tasks'
+  | 'notes'
+  | 'habits'
+  | 'journal'
+  | 'statistics'
+  | 'settings';
 
 interface AppState {
   activeTab: Tab;

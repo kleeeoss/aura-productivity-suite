@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import type { IVaultDriver } from '../storage/IVaultDriver';
 import { useTaskStore } from '../store/useTaskStore';
+import { useProjectStore } from '../store/useProjectStore';
 import { useHabitStore } from '../store/useHabitStore';
 import { useJournalStore } from '../store/useJournalStore';
 import { useFocusStore } from '../store/useFocusStore';
@@ -313,6 +314,9 @@ export class AuraPackageImporter {
       'customClientId',
       'pauseLargeAttachmentsOnMetered',
       'meteredAttachmentThresholdMB',
+      'minimizeToTray',
+      'quickNoteShortcut',
+      'quickCaptureAppendInbox',
     ];
 
     const settings: SettingsPayload = {};
@@ -629,6 +633,32 @@ export class AuraPackageImporter {
       const relativePath = this.extractRelativeNotePath(normZipPath, pathPrefix, hasVaultPrefix);
       if (!relativePath) continue;
 
+      const isBinaryAsset = /\.(png|jpe?g|webp|gif|bmp|pdf|svgz)$/i.test(relativePath);
+      if (isBinaryAsset && this.vaultDriver.readBinaryAsset) {
+        const remoteBytes = await fileEntry.async('uint8array');
+        const remoteSha = await computeSha256(remoteBytes);
+        const localFile = localFileMap.get(relativePath);
+        if (!localFile) {
+          newNotes++;
+        } else {
+          const localBytes = await this.vaultDriver.readBinaryAsset(relativePath);
+          const localSha = localBytes ? await computeSha256(localBytes) : '';
+          if (localSha === remoteSha) {
+            identicalNotes++;
+          } else {
+            conflictNotes++;
+            const conflictPath = this.computeConflictPath(relativePath);
+            conflictDetails.push({
+              relativePath,
+              conflictPath,
+              localSha256: localSha,
+              remoteSha256: remoteSha,
+            });
+          }
+        }
+        continue;
+      }
+
       const remoteContent = await fileEntry.async('string');
       const remoteSha = await computeSha256(remoteContent);
 
@@ -699,6 +729,7 @@ export class AuraPackageImporter {
 
     const appState = useAppStore.getState();
     const taskState = useTaskStore.getState();
+    const projectState = useProjectStore.getState();
     const habitState = useHabitStore.getState();
     const journalState = useJournalStore.getState();
     const focusState = useFocusStore.getState();
@@ -725,6 +756,10 @@ export class AuraPackageImporter {
       }),
       'task-storage': JSON.stringify({
         state: { tasks: taskState.tasks, projects: taskState.projects },
+        version: 0,
+      }),
+      'project-storage': JSON.stringify({
+        state: { projects: projectState.projects },
         version: 0,
       }),
       'habit-storage': JSON.stringify({
@@ -791,6 +826,7 @@ export class AuraPackageImporter {
       'focus-storage-v2': ['_hasHydrated', 'isActive', 'completionPrompt'],
       'settings-storage': ['_hasHydrated'],
       'task-storage': ['_hasHydrated'],
+      'project-storage': ['_hasHydrated'],
       'habit-storage': ['_hasHydrated'],
       'journal-storage-v2': ['_hasHydrated'],
       'activity-storage': ['_hasHydrated'],
@@ -809,6 +845,8 @@ export class AuraPackageImporter {
           );
         case 'task-storage':
           return Promise.resolve(useTaskStore.setState({ tasks: [], projects: [] }));
+        case 'project-storage':
+          return Promise.resolve(useProjectStore.setState({ projects: [] }));
         case 'habit-storage':
           return Promise.resolve(useHabitStore.setState({ habits: [], achievements: [] }));
         case 'journal-storage-v2':
@@ -917,6 +955,20 @@ export class AuraPackageImporter {
             Promise.resolve(
               useTaskStore.setState({
                 tasks: parsed.state.tasks || [],
+                projects: parsed.state.projects || [],
+              })
+            )
+          );
+        }
+      } catch {}
+    }
+    if (sanitizedEntries['project-storage']) {
+      try {
+        const parsed = JSON.parse(sanitizedEntries['project-storage']);
+        if (parsed?.state) {
+          persistPromises.push(
+            Promise.resolve(
+              useProjectStore.setState({
                 projects: parsed.state.projects || [],
               })
             )
@@ -1072,6 +1124,24 @@ export class AuraPackageImporter {
       const relativePath = this.extractRelativeNotePath(normZipPath, pathPrefix, hasVaultPrefix);
       if (!relativePath) continue;
 
+      const isBinaryAsset = /\.(png|jpe?g|webp|gif|bmp|pdf|svgz)$/i.test(relativePath);
+      if (isBinaryAsset && this.vaultDriver.writeBinaryAsset) {
+        const remoteBytes = await fileEntry.async('uint8array');
+        const localFile = localFileMap.get(relativePath);
+        if (!localFile) {
+          await this.vaultDriver.writeBinaryAsset(relativePath, remoteBytes);
+        } else if (this.vaultDriver.readBinaryAsset) {
+          const localBytes = await this.vaultDriver.readBinaryAsset(relativePath);
+          const remoteSha = await computeSha256(remoteBytes);
+          const localSha = localBytes ? await computeSha256(localBytes) : '';
+          if (localSha !== remoteSha) {
+            const conflictPath = await this.resolveAvailableConflictPath(relativePath);
+            await this.vaultDriver.writeBinaryAsset(conflictPath, remoteBytes);
+          }
+        }
+        continue;
+      }
+
       const remoteContent = await fileEntry.async('string');
       const remoteSha = await computeSha256(remoteContent);
 
@@ -1102,6 +1172,7 @@ export class AuraPackageImporter {
     // Merge structured stores using LWW-Element-Set CRDT and collect all persistence promises
     const pendingPersistWrites: Promise<unknown>[] = [];
     const currentTaskState = useTaskStore.getState();
+    const currentProjectState = useProjectStore.getState();
     const currentHabitState = useHabitStore.getState();
     const currentJournalState = useJournalStore.getState();
     const currentFocusState = useFocusStore.getState();
@@ -1109,9 +1180,14 @@ export class AuraPackageImporter {
 
     // 1. Tasks & Projects
     const { merged: mergedTasks } = mergeTasks(currentTaskState.tasks, data.tasks || []);
-    const mergedProjects = mergeProjects(currentTaskState.projects, data.projects || []);
+    const baseLocalProjects =
+      currentProjectState.projects.length > 0
+        ? currentProjectState.projects
+        : currentTaskState.projects;
+    const mergedProjects = mergeProjects(baseLocalProjects, data.projects || []);
     pendingPersistWrites.push(
-      Promise.resolve(useTaskStore.setState({ tasks: mergedTasks, projects: mergedProjects }))
+      Promise.resolve(useTaskStore.setState({ tasks: mergedTasks })),
+      Promise.resolve(useProjectStore.setState({ projects: mergedProjects }))
     );
 
     // 2. Habits & Achievements

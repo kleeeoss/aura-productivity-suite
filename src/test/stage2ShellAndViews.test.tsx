@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import App from '../App';
 import Dashboard from '../views/Dashboard';
 import Focus from '../views/Focus';
@@ -354,13 +356,15 @@ describe('Stage 2 Shell, Titlebar, Unified Views & Mobile Layouts', () => {
     expect(widgets[0].textContent).toContain('Productivity');
     expect(widgets[0].textContent).toContain('Focus Today');
 
-    // Calendar and Weather panels stay compact without space-between stretch or 1fr/1fr 50% calendar blowout
+    // Calendar and Weather panels fill their independent widget containers cleanly
     const weatherPanel = container.querySelector('[data-testid="dashboard-weather-card"]') as HTMLElement;
     const calendarPanel = container.querySelector('[data-testid="dashboard-calendar-card"]') as HTMLElement;
     expect(weatherPanel).not.toBeNull();
     expect(calendarPanel).not.toBeNull();
     expect(weatherPanel.style.justifyContent).not.toBe('space-between');
-    expect(calendarPanel.style.maxWidth).toBe('320px');
+    expect(weatherPanel.style.width).toBe('100%');
+    expect(calendarPanel.style.width).toBe('100%');
+    expect(calendarPanel.style.maxWidth).toBe('');
   });
 
   it('Stage 2.2: Settings highlights active world for canonical & legacy IDs, constrains mode/slider widths, and shows rich Visual Matrix Specimen', async () => {
@@ -485,5 +489,47 @@ describe('Stage 2 Shell, Titlebar, Unified Views & Mobile Layouts', () => {
     expect(heatmapSection.textContent).toContain('Fri');
     expect(heatmapSection.textContent).toContain('Less');
     expect(heatmapSection.textContent).toContain('More');
+  });
+
+  it('Android mobile scaling: keeps MobileNavBar outside uiScale transform wrapper and never clamps .aura-scaled-workspace max-width on mobile', async () => {
+    window.innerWidth = 390;
+    const driver = new MemoryDriver();
+    await driver.init();
+    await driver.setItem(
+      'settings-storage',
+      JSON.stringify({
+        state: {
+          theme: 'glass',
+          mode: 'dark',
+          uiScale: 80,
+          vaultRoot: 'Test Vault',
+        },
+        version: 0,
+      })
+    );
+    setActiveStorageDriver(driver);
+    resetPersistenceBootstrapForTests();
+    await bootstrapAppPersistence();
+
+    await act(async () => {
+      root.render(<App />);
+    });
+
+    const scaledWrapper = container.querySelector('.aura-scaled-workspace') as HTMLElement;
+    const mobileNav = container.querySelector('.mobile-nav-bar') as HTMLElement;
+    expect(scaledWrapper).not.toBeNull();
+    expect(mobileNav).not.toBeNull();
+    expect(scaledWrapper.style.transform).toContain('scale(0.8)');
+    expect(scaledWrapper.style.width).toBe('125%');
+    expect(scaledWrapper.style.height).toBe('125%');
+
+    // MobileNavBar must sit outside transform wrapper so position:fixed spans 100% of screen width
+    expect(scaledWrapper.contains(mobileNav)).toBe(false);
+
+    // Mobile @media (max-width: 768px) must never clamp .aura-scaled-workspace max-width to 100%
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    const mobileBlock = css.slice(css.indexOf('@media (max-width: 768px)'));
+    expect(mobileBlock).not.toMatch(/\.aura-scaled-workspace[\s\S]{0,160}max-width:\s*100%/);
+    expect(mobileBlock).toMatch(/\.aura-scaled-workspace\s*\{[^}]*max-width:\s*none\s*!important/);
   });
 });

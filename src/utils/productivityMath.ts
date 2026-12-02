@@ -83,6 +83,7 @@ export interface BackupValidationResult {
 const ALLOWED_STORAGE_KEYS = new Set([
   'app-storage-v2',
   'task-storage',
+  'project-storage',
   'habit-storage',
   'note-storage',
   'journal-storage-v2',
@@ -99,6 +100,7 @@ const TRANSIENT_FIELDS_BY_KEY: Record<string, readonly string[]> = {
   'focus-storage-v2': ['_hasHydrated', 'isActive', 'completionPrompt'],
   'settings-storage': ['_hasHydrated'],
   'task-storage': ['_hasHydrated'],
+  'project-storage': ['_hasHydrated'],
   'habit-storage': ['_hasHydrated'],
   'journal-storage-v2': ['_hasHydrated'],
   'activity-storage': ['_hasHydrated'],
@@ -112,6 +114,7 @@ const V1_TO_V2_KEY_MAP: Record<string, string> = {
 const STRUCTURED_STORE_KEYS = new Set([
   'app-storage-v2',
   'task-storage',
+  'project-storage',
   'habit-storage',
   'journal-storage-v2',
   'focus-storage-v2',

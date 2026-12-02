@@ -7,6 +7,7 @@ export const STRUCTURED_STORAGE_KEYS = [
   'settings-storage',
   'app-storage-v2',
   'task-storage',
+  'project-storage',
   'habit-storage',
   'journal-storage-v2',
   'focus-storage-v2',

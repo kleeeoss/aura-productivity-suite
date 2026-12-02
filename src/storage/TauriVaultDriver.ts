@@ -259,6 +259,44 @@ export class TauriVaultDriver implements IVaultDriver {
     };
   }
 
+  async writeBinaryAsset(relativePath: string, bytes: Uint8Array): Promise<void> {
+    if (this.memoryFallback) {
+      return this.memoryFallback.writeBinaryAsset(relativePath, bytes);
+    }
+    const invoke = await this.getInvoke();
+    if (!invoke) {
+      const fallback = await this.ensureFallback();
+      return fallback.writeBinaryAsset(relativePath, bytes);
+    }
+
+    await invoke('vault_write_binary', {
+      vaultRoot: this.getResolvedRoot(),
+      relativePath,
+      bytes: Array.from(bytes),
+    });
+  }
+
+  async readBinaryAsset(relativePath: string): Promise<Uint8Array | null> {
+    if (this.memoryFallback) {
+      return this.memoryFallback.readBinaryAsset(relativePath);
+    }
+    const invoke = await this.getInvoke();
+    if (!invoke) {
+      const fallback = await this.ensureFallback();
+      return fallback.readBinaryAsset(relativePath);
+    }
+
+    try {
+      const raw = await invoke<number[]>('vault_read_binary', {
+        vaultRoot: this.getResolvedRoot(),
+        relativePath,
+      });
+      return new Uint8Array(raw);
+    } catch {
+      return null;
+    }
+  }
+
   async destroy(): Promise<void> {
     if (this.unlistenTauriEvent) {
       this.unlistenTauriEvent();

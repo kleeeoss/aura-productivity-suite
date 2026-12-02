@@ -1,12 +1,96 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
 import { Info, Lightbulb, AlertTriangle, AlertOctagon, Link2 } from 'lucide-react';
-import { convertFileSrc } from '@tauri-apps/api/core';
 import { toggleTaskInMarkdown } from '../utils/markdownUtils';
+import { useNoteStore } from '../store/useNoteStore';
+import { getImageMimeType } from '../utils/noteDocumentUtils';
+
+const VaultImage: React.FC<{
+  src?: string;
+  alt?: string;
+  style?: React.CSSProperties;
+  node?: unknown;
+  [key: string]: unknown;
+}> = ({ src, alt, style, node: _node, ...rest }) => {
+  const driver = useNoteStore((s) => s.driver);
+  const [resolvedSrc, setResolvedSrc] = useState<string>(() => src || '');
+
+  useEffect(() => {
+    if (!src) {
+      setResolvedSrc('');
+      return;
+    }
+
+    const cleanRelative = src.replace(/^\.\//, '');
+    const isExternal =
+      src.startsWith('http://') ||
+      src.startsWith('https://') ||
+      src.startsWith('data:') ||
+      src.startsWith('blob:') ||
+      src.startsWith('asset://');
+
+    if (isExternal || (!cleanRelative.startsWith('assets/') && !cleanRelative.endsWith('.png') && !cleanRelative.endsWith('.jpg') && !cleanRelative.endsWith('.jpeg') && !cleanRelative.endsWith('.webp') && !cleanRelative.endsWith('.gif'))) {
+      setResolvedSrc(src);
+      return;
+    }
+
+    if (!driver.readBinaryAsset) {
+      setResolvedSrc(src);
+      return;
+    }
+
+    let cancelled = false;
+    let objectUrl: string | null = null;
+
+    driver
+      .readBinaryAsset(cleanRelative)
+      .then((bytes) => {
+        if (cancelled || !bytes) {
+          if (!cancelled) setResolvedSrc(src);
+          return;
+        }
+        const mimeType = getImageMimeType(cleanRelative);
+        const copy = new Uint8Array(bytes.byteLength);
+        copy.set(bytes);
+        const blob = new Blob([copy], { type: mimeType });
+        objectUrl = URL.createObjectURL(blob);
+        setResolvedSrc(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setResolvedSrc(src);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [src, driver]);
+
+  return (
+    <img
+      src={resolvedSrc}
+      alt={alt || ''}
+      loading="lazy"
+      {...rest}
+      style={{
+        maxWidth: '100%',
+        borderRadius: '8px',
+        display: 'inline-block',
+        verticalAlign: 'middle',
+        margin: '0.25em 0.25em',
+        ...style,
+      }}
+    />
+  );
+};
 
 export interface MarkdownRendererProps {
   content: string;
@@ -18,7 +102,6 @@ export interface MarkdownRendererProps {
 
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
   content,
-  vaultRoot,
   onNavigateWikiLink,
   onContentChange,
   className = '',
@@ -34,31 +117,6 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
       return `[${label}](#wikilink:${encodeURIComponent(cleanTarget)})`;
     });
   }, [content]);
-
-  // Convert local image src using Tauri convertFileSrc if available
-  const resolveImageSrc = (src?: string) => {
-    if (!src) return '';
-    if (
-      src.startsWith('http://') ||
-      src.startsWith('https://') ||
-      src.startsWith('data:') ||
-      src.startsWith('blob:') ||
-      src.startsWith('asset://')
-    ) {
-      return src;
-    }
-
-    if (vaultRoot && typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in window || '__TAURI__' in window)) {
-      try {
-        const normalized = src.replace(/^\.\//, '');
-        const full = `${vaultRoot.replace(/\\/g, '/')}/${normalized}`;
-        return convertFileSrc(full);
-      } catch {
-        return src;
-      }
-    }
-    return src;
-  };
 
   return (
     <div className={`markdown-preview ${className}`}>
@@ -121,20 +179,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
             );
           },
           img: ({ src, alt, ...props }) => (
-            <img
-              src={resolveImageSrc(src)}
-              alt={alt || ''}
-              loading="lazy"
-              {...props}
-              style={{
-                maxWidth: '100%',
-                borderRadius: '8px',
-                display: 'inline-block',
-                verticalAlign: 'middle',
-                margin: '0.25em 0.25em',
-                ...(props.style as React.CSSProperties),
-              }}
-            />
+            <VaultImage src={src} alt={alt} {...props} />
           ),
           blockquote: ({ children }) => {
             // Check if this blockquote is an Obsidian callout (> [!NOTE], > [!TIP], etc.)

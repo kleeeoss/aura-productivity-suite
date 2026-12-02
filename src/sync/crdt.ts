@@ -1,4 +1,5 @@
 import type { Task, Project, Subtask } from '../store/useTaskStore';
+import { normalizeProjectRecord, type ProjectItem } from '../store/useProjectStore';
 import type { Habit, Achievement } from '../store/useHabitStore';
 import type { JournalEntry } from '../store/useJournalStore';
 import type { FocusSessionRecord, SettingsPayload } from './types';
@@ -89,16 +90,25 @@ export function mergeTasks(
 }
 
 /**
- * Union merge for Projects.
+ * LWW Merge for Projects (supporting both full ProjectItem and legacy Project records).
  */
-export function mergeProjects(localProjects: Project[], remoteProjects: Project[]): Project[] {
-  const map = new Map<string, Project>();
-  for (const p of localProjects) {
-    map.set(p.id, p);
+export function mergeProjects(
+  localProjects: Array<Project | ProjectItem>,
+  remoteProjects: Array<Project | ProjectItem>
+): ProjectItem[] {
+  const map = new Map<string, ProjectItem>();
+  for (const raw of localProjects || []) {
+    if (!raw?.id || !raw?.name) continue;
+    map.set(raw.id, normalizeProjectRecord(raw));
   }
-  for (const p of remoteProjects) {
-    if (!map.has(p.id)) {
-      map.set(p.id, p);
+  for (const raw of remoteProjects || []) {
+    if (!raw?.id || !raw?.name) continue;
+    const normalizedRemote = normalizeProjectRecord(raw);
+    const existing = map.get(raw.id);
+    if (!existing) {
+      map.set(raw.id, normalizedRemote);
+    } else if ('updatedAt' in raw && getEffectiveTime(normalizedRemote) > getEffectiveTime(existing)) {
+      map.set(raw.id, normalizedRemote);
     }
   }
   return Array.from(map.values());
@@ -319,5 +329,8 @@ export function mergeSettings(
     customClientId: cleanRemoteSettings.customClientId ?? cleanLocalSettings.customClientId ?? '',
     pauseLargeAttachmentsOnMetered: cleanRemoteSettings.pauseLargeAttachmentsOnMetered ?? cleanLocalSettings.pauseLargeAttachmentsOnMetered ?? true,
     meteredAttachmentThresholdMB: cleanRemoteSettings.meteredAttachmentThresholdMB ?? cleanLocalSettings.meteredAttachmentThresholdMB ?? 25,
+    minimizeToTray: cleanRemoteSettings.minimizeToTray ?? cleanLocalSettings.minimizeToTray ?? true,
+    quickNoteShortcut: cleanRemoteSettings.quickNoteShortcut || cleanLocalSettings.quickNoteShortcut || 'CommandOrControl+Shift+Space',
+    quickCaptureAppendInbox: cleanRemoteSettings.quickCaptureAppendInbox ?? cleanLocalSettings.quickCaptureAppendInbox ?? false,
   };
 }

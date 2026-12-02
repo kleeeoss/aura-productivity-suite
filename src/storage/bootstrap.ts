@@ -17,6 +17,7 @@ import {
 } from './bootState';
 import { useAppStore } from '../store/useAppStore';
 import { useTaskStore } from '../store/useTaskStore';
+import { useProjectStore } from '../store/useProjectStore';
 import { useHabitStore } from '../store/useHabitStore';
 import { useJournalStore } from '../store/useJournalStore';
 import { useFocusStore } from '../store/useFocusStore';
@@ -45,6 +46,7 @@ const STRUCTURED_STORES = [
   useSettingsStore, // Rehydrate settings first so vaultRoot/theme are ready
   useAppStore,
   useTaskStore,
+  useProjectStore,
   useHabitStore,
   useJournalStore,
   useFocusStore,
@@ -122,6 +124,12 @@ export async function bootstrapAppPersistence(
       }
 
       if (myEpoch === bootEpoch) {
+        // Migrate legacy useTaskStore.projects cleanly into useProjectStore without losing task.projectId links
+        const legacyProjects = useTaskStore.getState().projects;
+        if (legacyProjects && legacyProjects.length > 0) {
+          useProjectStore.getState().importLegacyProjects(legacyProjects);
+        }
+
         // Sync hydrated vaultRoot into useNoteStore without locking prematurely
         const hydratedVaultRoot = useSettingsStore.getState().vaultRoot || 'AURA Notes';
         useNoteStore.setState({ vaultRoot: hydratedVaultRoot });

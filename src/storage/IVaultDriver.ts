@@ -31,4 +31,6 @@ export interface IVaultDriver {
   search(query: string): Promise<VaultSearchResult[]>;
   getBacklinks(targetName: string): Promise<string[]>;
   onWatchEvent(callback: (event: VaultWatchEvent) => void): () => void;
+  writeBinaryAsset?(relativePath: string, bytes: Uint8Array): Promise<void>;
+  readBinaryAsset?(relativePath: string): Promise<Uint8Array | null>;
 }

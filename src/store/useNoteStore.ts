@@ -4,8 +4,31 @@ import { TauriVaultDriver } from '../storage/TauriVaultDriver';
 import { isPersistenceHydrated } from '../storage/bootState';
 import { parseFrontmatter, serializeFrontmatter } from '../storage/frontmatter';
 import { migrateLegacyNotes, sanitizeFilename, resolveUniquePath } from '../utils/notesMigration';
+import {
+  extractHtmlTitle,
+  isBinaryWebAssetPath,
+  isHtmlNotePath,
+  isMarkdownOrTextNotePath,
+  isTextWebAssetPath,
+  shouldSkipImportPath,
+} from '../utils/noteDocumentUtils';
+import JSZip from 'jszip';
 import { useActivityStore } from './useActivityStore';
 import { useSettingsStore } from './useSettingsStore';
+
+export interface ImportFolderEntry {
+  relativePath: string;
+  isText: boolean;
+  text?: string;
+  bytes?: Uint8Array;
+}
+
+export interface ImportBatchResult {
+  importedCount: number;
+  assetCount: number;
+  skippedCount: number;
+  importedPaths: string[];
+}
 
 export interface NoteFolder {
   id: string; // Relative folder path e.g. "College/ML"
@@ -25,9 +48,16 @@ export interface Note {
   isFavorite?: boolean;
   isPinned?: boolean;
   frontmatter?: Record<string, unknown>;
+  fileType?: 'markdown' | 'html';
 }
 
 export type EditorMode = 'reading' | 'source' | 'split' | 'mindmap';
+
+export interface NoteDraftBuffer {
+  title: string;
+  content: string;
+  isDirty: boolean;
+}
 
 interface NoteState {
   vaultRoot: string;
@@ -43,6 +73,10 @@ interface NoteState {
   isExternalConflict: boolean;
   isLoading: boolean;
   unwatch: (() => void) | null;
+  openTabIds: string[];
+  secondaryPaneNoteId: string | null;
+  isSplitPaneOpen: boolean;
+  draftsByNoteId: Record<string, NoteDraftBuffer>;
 
   // Actions
   setDriver: (driver: IVaultDriver) => void;
@@ -52,17 +86,78 @@ interface NoteState {
   setEditorMode: (mode: EditorMode) => void;
   cycleEditorMode: () => void;
   setActiveNote: (idOrPath: string | null) => Promise<void>;
+  openNoteTab: (idOrPath: string) => Promise<void>;
+  closeNoteTab: (id: string) => Promise<void>;
+  cycleNoteTab: (direction: 1 | -1) => Promise<void>;
+  openInSecondaryPane: (idOrPath: string) => Promise<void>;
+  closeSplitPane: () => void;
   setLocalContent: (content: string) => void;
   setLocalTitle: (title: string) => void;
   saveActiveNote: () => Promise<void>;
   updateActiveNoteLayout: (layout: Record<string, unknown>) => Promise<void>;
+  updateNoteFrontmatter: (id: string, patch: Record<string, unknown>) => Promise<void>;
+  savePastedImageAsset: (bytes: Uint8Array, extension?: string) => Promise<string>;
   addNote: (title?: string, folderId?: string | null, initialContent?: string) => Promise<string>;
   updateNote: (id: string, updates: Partial<Note>) => Promise<void>;
   deleteNote: (id: string) => Promise<void>;
   addFolder: (name: string, parentPath?: string) => Promise<void>;
   deleteFolder: (idOrPath: string) => Promise<void>;
-  importFile: (filename: string, content: string, targetFolder?: string) => Promise<string>;
+  importFile: (
+    filename: string,
+    content: string,
+    targetFolder?: string,
+    options?: { autoSelect?: boolean }
+  ) => Promise<string>;
+  importEntries: (
+    entries: ImportFolderEntry[],
+    targetFolder?: string
+  ) => Promise<ImportBatchResult>;
+  importZipArchive: (
+    bytes: Uint8Array,
+    targetFolder?: string
+  ) => Promise<ImportBatchResult>;
   resolveConflict: (resolution: 'keep-local' | 'load-external' | 'save-copy') => Promise<void>;
+}
+
+async function writeImportedNoteToVault(
+  driver: IVaultDriver,
+  filename: string,
+  content: string,
+  targetFolder = ''
+): Promise<{ path: string; id: string }> {
+  const isHtml = isHtmlNotePath(filename);
+  const now = new Date().toISOString();
+
+  if (isHtml) {
+    const ext = filename.toLowerCase().endsWith('.htm') ? 'htm' : 'html';
+    const title = extractHtmlTitle(content, filename);
+    const { path } = await resolveUniquePath(driver, targetFolder, title, content, ext);
+    await driver.writeFile(path, content);
+    return { path, id: path };
+  }
+
+  const { frontmatter, content: body } = parseFrontmatter(content);
+  const title =
+    (frontmatter.title as string) ||
+    filename.replace(/\.(md|markdown|txt)$/i, '') ||
+    'Imported Note';
+
+  const id = (frontmatter.id as string) || crypto.randomUUID();
+  const merged = {
+    id,
+    title,
+    tags: Array.isArray(frontmatter.tags) ? frontmatter.tags : [],
+    created: frontmatter.created || now,
+    updated: frontmatter.updated || now,
+    pinned: !!frontmatter.pinned,
+    favorite: !!frontmatter.favorite,
+    ...frontmatter,
+  };
+
+  const finalized = serializeFrontmatter(merged, body);
+  const { path } = await resolveUniquePath(driver, targetFolder, title, finalized, 'md');
+  await driver.writeFile(path, finalized);
+  return { path, id };
 }
 
 export const useNoteStore = create<NoteState>((set, get) => ({
@@ -79,6 +174,10 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   isExternalConflict: false,
   isLoading: false,
   unwatch: null,
+  openTabIds: [],
+  secondaryPaneNoteId: null,
+  isSplitPaneOpen: false,
+  draftsByNoteId: {},
 
   setDriver: (driver: IVaultDriver) => {
     const { unwatch } = get();
@@ -169,22 +268,30 @@ export const useNoteStore = create<NoteState>((set, get) => ({
           path: info.path,
           color: '#6366f1',
         });
-      } else if (info.name.endsWith('.md')) {
+      } else if (/\.(md|markdown|html|htm)$/i.test(info.name)) {
+        const isHtml = isHtmlNotePath(info.name);
         let content = '';
         let frontmatter = info.frontmatter || {};
         try {
           const raw = await driver.readFile(info.path);
-          const parsed = parseFrontmatter(raw);
-          content = parsed.content;
-          frontmatter = { ...parsed.frontmatter, ...frontmatter };
+          if (isHtml) {
+            content = raw;
+            frontmatter = {};
+          } else {
+            const parsed = parseFrontmatter(raw);
+            content = parsed.content;
+            frontmatter = { ...parsed.frontmatter, ...frontmatter };
+          }
         } catch {
           // Fallback if read fails
         }
 
         const parts = info.path.split('/');
         const folderId = parts.length > 1 ? parts.slice(0, -1).join('/') : null;
-        const title = (frontmatter.title as string) || info.name.replace(/\.md$/, '');
-        const id = (frontmatter.id as string) || info.path;
+        const title = isHtml
+          ? extractHtmlTitle(content, info.name)
+          : (frontmatter.title as string) || info.name.replace(/\.(md|markdown)$/i, '');
+        const id = isHtml ? info.path : (frontmatter.id as string) || info.path;
         const tags = Array.isArray(frontmatter.tags) ? (frontmatter.tags as string[]) : [];
 
         notes.push({
@@ -198,6 +305,7 @@ export const useNoteStore = create<NoteState>((set, get) => ({
           isPinned: !!frontmatter.pinned,
           isFavorite: !!frontmatter.favorite,
           frontmatter,
+          fileType: isHtml ? 'html' : 'markdown',
         });
       }
     }
@@ -241,10 +349,26 @@ export const useNoteStore = create<NoteState>((set, get) => ({
       return;
     }
 
-    const { notes, driver } = get();
+    const { notes, driver, openTabIds, draftsByNoteId } = get();
     const note = notes.find((n) => n.id === idOrPath || n.path === idOrPath);
 
     if (note) {
+      const nextTabs = openTabIds.includes(note.id) ? openTabIds : [...openTabIds, note.id];
+      const existingDraft = draftsByNoteId[note.id];
+      if (existingDraft && existingDraft.isDirty) {
+        const backlinks = await driver.getBacklinks(note.title).catch(() => []);
+        set({
+          activeNoteId: note.id,
+          activeNoteContent: existingDraft.content,
+          activeNoteTitle: existingDraft.title,
+          isDirty: true,
+          backlinks,
+          isExternalConflict: false,
+          openTabIds: nextTabs,
+        });
+        return;
+      }
+
       try {
         const raw = await driver.readFile(note.path);
         const { frontmatter, content } = parseFrontmatter(raw);
@@ -257,6 +381,7 @@ export const useNoteStore = create<NoteState>((set, get) => ({
           isDirty: false,
           backlinks,
           isExternalConflict: false,
+          openTabIds: nextTabs,
         });
       } catch {
         set({
@@ -266,25 +391,120 @@ export const useNoteStore = create<NoteState>((set, get) => ({
           isDirty: false,
           backlinks: [],
           isExternalConflict: false,
+          openTabIds: nextTabs,
         });
       }
     }
   },
 
+  openNoteTab: async (idOrPath: string) => {
+    await get().setActiveNote(idOrPath);
+  },
+
+  closeNoteTab: async (id: string) => {
+    const { activeNoteId, isDirty, openTabIds, secondaryPaneNoteId } = get();
+    if (activeNoteId === id && isDirty) {
+      await get().saveActiveNote();
+    }
+
+    const remainingTabs = openTabIds.filter((tabId) => tabId !== id);
+    const closedIdx = openTabIds.indexOf(id);
+    const nextDrafts = { ...get().draftsByNoteId };
+    delete nextDrafts[id];
+
+    const nextSecondary = secondaryPaneNoteId === id ? null : secondaryPaneNoteId;
+    set({
+      openTabIds: remainingTabs,
+      draftsByNoteId: nextDrafts,
+      secondaryPaneNoteId: nextSecondary,
+      isSplitPaneOpen: nextSecondary ? get().isSplitPaneOpen : false,
+    });
+
+    if (activeNoteId === id) {
+      if (remainingTabs.length > 0) {
+        const fallbackIdx = Math.min(Math.max(0, closedIdx - 1), remainingTabs.length - 1);
+        await get().setActiveNote(remainingTabs[fallbackIdx]);
+      } else {
+        await get().setActiveNote(null);
+      }
+    }
+  },
+
+  cycleNoteTab: async (direction: 1 | -1) => {
+    const { openTabIds, activeNoteId } = get();
+    if (openTabIds.length <= 1) return;
+    const currentIdx = activeNoteId ? openTabIds.indexOf(activeNoteId) : 0;
+    const baseIdx = currentIdx === -1 ? 0 : currentIdx;
+    const nextIdx = (baseIdx + direction + openTabIds.length) % openTabIds.length;
+    await get().setActiveNote(openTabIds[nextIdx]);
+  },
+
+  openInSecondaryPane: async (idOrPath: string) => {
+    const { notes, openTabIds } = get();
+    const note = notes.find((n) => n.id === idOrPath || n.path === idOrPath);
+    if (!note) return;
+    const nextTabs = openTabIds.includes(note.id) ? openTabIds : [...openTabIds, note.id];
+    set({
+      secondaryPaneNoteId: note.id,
+      isSplitPaneOpen: true,
+      openTabIds: nextTabs,
+    });
+  },
+
+  closeSplitPane: () => {
+    set({
+      secondaryPaneNoteId: null,
+      isSplitPaneOpen: false,
+    });
+  },
+
   setLocalContent: (content: string) => {
-    set({ activeNoteContent: content, isDirty: true });
+    const { activeNoteId, activeNoteTitle, draftsByNoteId } = get();
+    const nextDrafts = activeNoteId
+      ? {
+          ...draftsByNoteId,
+          [activeNoteId]: {
+            title: activeNoteTitle,
+            content,
+            isDirty: true,
+          },
+        }
+      : draftsByNoteId;
+    set({ activeNoteContent: content, isDirty: true, draftsByNoteId: nextDrafts });
   },
 
   setLocalTitle: (title: string) => {
-    set({ activeNoteTitle: title, isDirty: true });
+    const { activeNoteId, activeNoteContent, draftsByNoteId } = get();
+    const nextDrafts = activeNoteId
+      ? {
+          ...draftsByNoteId,
+          [activeNoteId]: {
+            title,
+            content: activeNoteContent,
+            isDirty: true,
+          },
+        }
+      : draftsByNoteId;
+    set({ activeNoteTitle: title, isDirty: true, draftsByNoteId: nextDrafts });
   },
 
   saveActiveNote: async () => {
-    const { activeNoteId, activeNoteContent, activeNoteTitle, notes, driver } = get();
+    const { activeNoteId, activeNoteContent, activeNoteTitle, notes, driver, draftsByNoteId } = get();
     if (!activeNoteId) return;
 
     const note = notes.find((n) => n.id === activeNoteId);
     if (!note) return;
+
+    const isHtml = note.fileType === 'html' || isHtmlNotePath(note.path);
+    if (isHtml) {
+      await driver.writeFile(note.path, activeNoteContent);
+      const nextDrafts = { ...draftsByNoteId };
+      delete nextDrafts[activeNoteId];
+      set({ isDirty: false, isExternalConflict: false, draftsByNoteId: nextDrafts });
+      await (get() as any).scanVaultFiles();
+      set({ activeNoteId: note.id });
+      return;
+    }
 
     const now = new Date().toISOString();
     const frontmatter = {
@@ -316,9 +536,68 @@ export const useNoteStore = create<NoteState>((set, get) => ({
       }
     }
 
-    set({ isDirty: false, isExternalConflict: false });
+    const nextDrafts = { ...draftsByNoteId };
+    delete nextDrafts[activeNoteId];
+    set({ isDirty: false, isExternalConflict: false, draftsByNoteId: nextDrafts });
     await (get() as any).scanVaultFiles();
     set({ activeNoteId: note.id });
+  },
+
+  updateNoteFrontmatter: async (id: string, patch: Record<string, unknown>) => {
+    const { notes, driver, activeNoteId, activeNoteContent, activeNoteTitle } = get();
+    const note = notes.find((n) => n.id === id);
+    if (!note) return;
+
+    const now = new Date().toISOString();
+    const mergedFrontmatter: Record<string, unknown> = {
+      ...(note.frontmatter || {}),
+      ...patch,
+      id: note.id,
+      updated: now,
+    };
+
+    const nextTitle =
+      typeof mergedFrontmatter.title === 'string' && mergedFrontmatter.title.trim()
+        ? mergedFrontmatter.title
+        : id === activeNoteId
+          ? activeNoteTitle
+          : note.title;
+    const nextTags = Array.isArray(mergedFrontmatter.tags)
+      ? mergedFrontmatter.tags.map(String).filter(Boolean)
+      : note.tags;
+    const nextPinned =
+      typeof mergedFrontmatter.pinned === 'boolean' ? mergedFrontmatter.pinned : !!note.isPinned;
+    const nextFavorite =
+      typeof mergedFrontmatter.favorite === 'boolean'
+        ? mergedFrontmatter.favorite
+        : !!note.isFavorite;
+
+    mergedFrontmatter.title = nextTitle;
+    mergedFrontmatter.tags = nextTags;
+    mergedFrontmatter.pinned = nextPinned;
+    mergedFrontmatter.favorite = nextFavorite;
+
+    const bodyContent = id === activeNoteId ? activeNoteContent : note.content;
+    const fullMarkdown = serializeFrontmatter(mergedFrontmatter, bodyContent);
+    await driver.writeFile(note.path, fullMarkdown);
+
+    await (get() as any).scanVaultFiles();
+    if (id === activeNoteId) {
+      set({ activeNoteTitle: nextTitle });
+    }
+  },
+
+  savePastedImageAsset: async (bytes: Uint8Array, extension = 'png') => {
+    const { driver } = get();
+    if (!driver.writeBinaryAsset) {
+      throw new Error('Active vault driver does not support binary image assets.');
+    }
+    const cleanExt = extension.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+    const stamp = Date.now();
+    const shortRand = crypto.randomUUID().slice(0, 6);
+    const relativePath = `assets/img-${stamp}-${shortRand}.${cleanExt}`;
+    await driver.writeBinaryAsset(relativePath, bytes);
+    return relativePath;
   },
 
   updateActiveNoteLayout: async (layout: Record<string, unknown>) => {
@@ -387,6 +666,12 @@ export const useNoteStore = create<NoteState>((set, get) => ({
     if (!note) return;
 
     const updatedNote: Note = { ...note, ...updates, updatedAt: new Date().toISOString() };
+    const isHtml = updatedNote.fileType === 'html' || isHtmlNotePath(updatedNote.path);
+    if (isHtml) {
+      await driver.writeFile(updatedNote.path, updatedNote.content);
+      await (get() as any).scanVaultFiles();
+      return;
+    }
     const frontmatter = {
       ...(updatedNote.frontmatter || {}),
       id: updatedNote.id,
@@ -404,11 +689,23 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   },
 
   deleteNote: async (id: string) => {
-    const { notes, driver, activeNoteId } = get();
+    const { notes, driver, activeNoteId, openTabIds, secondaryPaneNoteId, draftsByNoteId } = get();
     const note = notes.find((n) => n.id === id);
     if (!note) return;
 
     await driver.deleteFile(note.path);
+    const nextTabs = openTabIds.filter((tabId) => tabId !== id);
+    const nextDrafts = { ...draftsByNoteId };
+    delete nextDrafts[id];
+    const nextSecondary = secondaryPaneNoteId === id ? null : secondaryPaneNoteId;
+
+    set({
+      openTabIds: nextTabs,
+      draftsByNoteId: nextDrafts,
+      secondaryPaneNoteId: nextSecondary,
+      isSplitPaneOpen: nextSecondary ? get().isSplitPaneOpen : false,
+    });
+
     if (activeNoteId === id) {
       set({
         activeNoteId: null,
@@ -436,31 +733,121 @@ export const useNoteStore = create<NoteState>((set, get) => ({
     await (get() as any).scanVaultFiles();
   },
 
-  importFile: async (filename: string, content: string, targetFolder = '') => {
+  importFile: async (
+    filename: string,
+    content: string,
+    targetFolder = '',
+    options?: { autoSelect?: boolean }
+  ) => {
     const { driver } = get();
-    const { frontmatter, content: body } = parseFrontmatter(content);
-    const now = new Date().toISOString();
-    const title = (frontmatter.title as string) || filename.replace(/\.md$/i, '') || 'Imported Note';
-
-    const merged = {
-      id: frontmatter.id || crypto.randomUUID(),
-      title,
-      tags: Array.isArray(frontmatter.tags) ? frontmatter.tags : [],
-      created: frontmatter.created || now,
-      updated: frontmatter.updated || now,
-      pinned: !!frontmatter.pinned,
-      favorite: !!frontmatter.favorite,
-      ...frontmatter,
-    };
-
-    const finalized = serializeFrontmatter(merged, body);
-    const { path } = await resolveUniquePath(driver, targetFolder, title, finalized);
-    await driver.writeFile(path, finalized);
+    const { path, id } = await writeImportedNoteToVault(driver, filename, content, targetFolder);
 
     await (get() as any).scanVaultFiles();
-    const importedId = merged.id as string;
-    await get().setActiveNote(importedId);
+    if (options?.autoSelect !== false) {
+      await get().setActiveNote(id);
+    }
     return path;
+  },
+
+  importEntries: async (entries: ImportFolderEntry[], targetFolder = '') => {
+    const { driver } = get();
+    const baseClean = targetFolder.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '');
+    const createdFolders = new Set<string>();
+    const importedPaths: string[] = [];
+    let firstImportedId: string | null = null;
+    let importedCount = 0;
+    let assetCount = 0;
+    let skippedCount = 0;
+
+    const ensureFolderPath = async (folderPath: string) => {
+      if (!folderPath) return;
+      const parts = folderPath.split('/').filter(Boolean);
+      let acc = '';
+      for (const seg of parts) {
+        acc = acc ? `${acc}/${seg}` : seg;
+        if (!createdFolders.has(acc)) {
+          await driver.createFolder(acc).catch(() => {});
+          createdFolders.add(acc);
+        }
+      }
+    };
+
+    for (const entry of entries) {
+      const rel = entry.relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
+      if (shouldSkipImportPath(rel)) {
+        skippedCount++;
+        continue;
+      }
+
+      const combined = baseClean ? `${baseClean}/${rel}` : rel;
+      const segments = combined.split('/').filter(Boolean);
+      const fileName = segments.pop();
+      if (!fileName) {
+        skippedCount++;
+        continue;
+      }
+
+      const folderPath = segments.join('/');
+      if (isMarkdownOrTextNotePath(fileName) || isHtmlNotePath(fileName)) {
+        await ensureFolderPath(folderPath);
+        const text =
+          entry.text ??
+          (entry.bytes ? new TextDecoder('utf-8').decode(entry.bytes) : '');
+        const { path, id } = await writeImportedNoteToVault(
+          driver,
+          fileName,
+          text,
+          folderPath
+        );
+        importedPaths.push(path);
+        if (!firstImportedId) firstImportedId = id;
+        importedCount++;
+      } else if (isTextWebAssetPath(fileName)) {
+        await ensureFolderPath(folderPath);
+        const text =
+          entry.text ??
+          (entry.bytes ? new TextDecoder('utf-8').decode(entry.bytes) : '');
+        await driver.writeFile(combined, text);
+        assetCount++;
+      } else if (isBinaryWebAssetPath(fileName) && entry.bytes && driver.writeBinaryAsset) {
+        await ensureFolderPath(folderPath);
+        await driver.writeBinaryAsset(combined, entry.bytes);
+        assetCount++;
+      } else {
+        skippedCount++;
+      }
+    }
+
+    await (get() as any).scanVaultFiles();
+    if (firstImportedId) {
+      await get().setActiveNote(firstImportedId);
+    }
+
+    return { importedCount, assetCount, skippedCount, importedPaths };
+  },
+
+  importZipArchive: async (bytes: Uint8Array, targetFolder = '') => {
+    const zip = await JSZip.loadAsync(bytes);
+    const entries: ImportFolderEntry[] = [];
+
+    for (const [zipPath, fileObj] of Object.entries(zip.files)) {
+      if (fileObj.dir || zipPath.endsWith('/')) continue;
+      if (shouldSkipImportPath(zipPath)) continue;
+
+      if (
+        isMarkdownOrTextNotePath(zipPath) ||
+        isHtmlNotePath(zipPath) ||
+        isTextWebAssetPath(zipPath)
+      ) {
+        const text = await fileObj.async('string');
+        entries.push({ relativePath: zipPath, isText: true, text });
+      } else if (isBinaryWebAssetPath(zipPath)) {
+        const bin = await fileObj.async('uint8array');
+        entries.push({ relativePath: zipPath, isText: false, bytes: bin });
+      }
+    }
+
+    return get().importEntries(entries, targetFolder);
   },
 
   resolveConflict: async (resolution: 'keep-local' | 'load-external' | 'save-copy') => {

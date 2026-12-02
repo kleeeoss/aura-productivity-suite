@@ -280,14 +280,15 @@ describe('F6: Zero-Loss Atomic localStorage -> SQLite Migration', () => {
     expect(callOrder).toEqual(['snapshot', 'batchSet']);
     expect(capturedFilename).toMatch(/^pre-sqlite-migration-.*\.json$/);
     const parsedSnapshot = JSON.parse(capturedPayload);
+    const expectedMigratedKeys = STRUCTURED_STORAGE_KEYS.filter((k) => k in legacyFixtures);
     expect(parsedSnapshot.schemaVersion).toBe(2);
-    expect(Object.keys(parsedSnapshot.structuredKeys).sort()).toEqual([...STRUCTURED_STORAGE_KEYS].sort());
+    expect(Object.keys(parsedSnapshot.structuredKeys).sort()).toEqual([...expectedMigratedKeys].sort());
 
-    // Sentinel and all 8 keys written in SQLite
+    // Sentinel and all legacy structured keys written in SQLite
     const committed = executor.getCommittedSnapshot();
     expect(committed[SQLITE_MIGRATION_SENTINEL_KEY]).toBeDefined();
     expect(JSON.parse(committed[SQLITE_MIGRATION_SENTINEL_KEY]).completed).toBe(true);
-    for (const key of STRUCTURED_STORAGE_KEYS) {
+    for (const key of expectedMigratedKeys) {
       expect(committed[key]).toBe(legacyFixtures[key]);
     }
 
@@ -672,19 +673,22 @@ describe('F6: Zero-Loss Atomic localStorage -> SQLite Migration', () => {
     expect(isPersistenceHydrated()).toBe(true);
 
     // Snapshot verification: contains structuredKeys + auxiliaryKeys, zero OAuth secrets
+    const expectedFullKeys = STRUCTURED_STORAGE_KEYS.filter(
+      (k) => k in LEGACY_LOCALSTORAGE_SNAPSHOT
+    );
     const snapshot = JSON.parse(capturedSnapshot);
     expect(snapshot.schemaVersion).toBe(2);
-    expect(Object.keys(snapshot.structuredKeys).sort()).toEqual([...STRUCTURED_STORAGE_KEYS].sort());
+    expect(Object.keys(snapshot.structuredKeys).sort()).toEqual([...expectedFullKeys].sort());
     expect(snapshot.auxiliaryKeys['note-storage']).toBe(LEGACY_LOCALSTORAGE_SNAPSHOT['note-storage']);
     expect(snapshot.auxiliaryKeys['aura_notes_migrated_v12']).toBe('true');
     expect(capturedSnapshot).not.toContain('aura-oauth-tokens');
     expect(capturedSnapshot).not.toContain('f9-secret-access-token');
     expect(capturedSnapshot).not.toContain('f9-secret-refresh-token');
 
-    // SQLite contents: all 8 structured keys + sentinel present; excluded keys absent
+    // SQLite contents: all legacy structured keys + sentinel present; excluded keys absent
     const committed = executor.getCommittedSnapshot();
     expect(committed[SQLITE_MIGRATION_SENTINEL_KEY]).toBeDefined();
-    for (const key of STRUCTURED_STORAGE_KEYS) {
+    for (const key of expectedFullKeys) {
       expect(committed[key]).toBe(LEGACY_LOCALSTORAGE_SNAPSHOT[key]);
     }
     expect(committed['note-storage']).toBeUndefined();

@@ -6,6 +6,7 @@ import { useAppStore, type Tab } from '../store/useAppStore';
 const TAB_TITLES: Record<Tab, string> = {
   dashboard: 'Dashboard',
   tasks: 'Tasks',
+  projects: 'Projects',
   focus: 'Focus',
   habits: 'Habits',
   notes: 'Notes',

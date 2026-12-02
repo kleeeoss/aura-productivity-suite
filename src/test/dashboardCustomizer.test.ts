@@ -15,8 +15,10 @@ describe('Dashboard Customization System', () => {
 
   it('initializes with default dashboard widgets all visible', () => {
     const widgets = useSettingsStore.getState().dashboardWidgets;
-    expect(widgets).toHaveLength(7);
+    expect(widgets).toHaveLength(8);
     expect(widgets.every((w) => w.visible)).toBe(true);
+    expect(widgets.some((w) => w.id === 'calendar')).toBe(true);
+    expect(widgets.some((w) => w.id === 'weather')).toBe(true);
   });
 
   it('toggles widget visibility on and off', () => {
@@ -45,10 +47,10 @@ describe('Dashboard Customization System', () => {
     useSettingsStore.getState().toggleWidgetVisibility('weather');
     useSettingsStore.getState().toggleWidgetVisibility('quote');
 
-    expect(useSettingsStore.getState().dashboardWidgets.filter((w) => w.visible).length).toBe(4);
+    expect(useSettingsStore.getState().dashboardWidgets.filter((w) => w.visible).length).toBe(5);
 
     useSettingsStore.getState().resetDashboardWidgets();
-    expect(useSettingsStore.getState().dashboardWidgets.filter((w) => w.visible).length).toBe(7);
+    expect(useSettingsStore.getState().dashboardWidgets.filter((w) => w.visible).length).toBe(8);
   });
 
   it('reorders widgets using drag and drop reorderWidgets', () => {
@@ -73,7 +75,7 @@ describe('Dashboard Customization System', () => {
 
     const updatedWidgets = [...useSettingsStore.getState().dashboardWidgets].sort((a, b) => a.order - b.order);
     expect(updatedWidgets[updatedWidgets.length - 1].id).toBe('clock');
-    expect(updatedWidgets[updatedWidgets.length - 1].order).toBe(6);
+    expect(updatedWidgets[updatedWidgets.length - 1].order).toBe(7);
 
     // Verify sequential orders
     updatedWidgets.forEach((w, idx) => {
@@ -183,7 +185,7 @@ describe('Dashboard Customization System', () => {
     useSettingsStore.getState().saveCustomDashboardPreset();
 
     useSettingsStore.getState().resetDashboardWidgets();
-    expect(useSettingsStore.getState().dashboardWidgets.find((w) => w.id === 'weather')?.colSpan).toBe(12);
+    expect(useSettingsStore.getState().dashboardWidgets.find((w) => w.id === 'weather')?.colSpan).toBe(8);
 
     useSettingsStore.getState().applyCustomDashboardPreset();
     const restoredWeather = useSettingsStore.getState().dashboardWidgets.find((w) => w.id === 'weather');
@@ -191,9 +193,11 @@ describe('Dashboard Customization System', () => {
     expect(useSettingsStore.getState().savedCustomDashboardWidgets).not.toBeNull();
   });
 
-  it('keeps Calendar and Weather side-by-side at compact 5-col desktop width instead of stacking below Calendar', async () => {
+  it('allows customizing Calendar and Weather separately (visibility, order, and span)', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    useSettingsStore.getState().resizeWidget('weather', 5, 1);
+    useSettingsStore.getState().resizeWidget('calendar', 4, 1);
+    useSettingsStore.getState().resizeWidget('weather', 6, 1);
+    useSettingsStore.getState().toggleWidgetVisibility('calendar');
     window.innerWidth = 1280;
 
     const div = document.createElement('div');
@@ -207,10 +211,18 @@ describe('Dashboard Customization System', () => {
         );
       });
 
-      const weatherGrid = div.querySelector('[data-testid="weather-widget-grid"]') as HTMLElement;
-      expect(weatherGrid).not.toBeNull();
-      // Must NOT collapse to single-column stacking at compact 5-col desktop size
-      expect(weatherGrid.style.gridTemplateColumns).not.toBe('1fr');
+      expect(div.querySelector('[data-testid="dashboard-calendar-card"]')).toBeNull();
+      expect(div.querySelector('[data-testid="dashboard-weather-card"]')).not.toBeNull();
+
+      await act(async () => {
+        useSettingsStore.getState().toggleWidgetVisibility('calendar');
+      });
+
+      expect(div.querySelector('[data-testid="dashboard-calendar-card"]')).not.toBeNull();
+      const calSpan = useSettingsStore.getState().dashboardWidgets.find((w) => w.id === 'calendar')?.colSpan;
+      const weatherSpan = useSettingsStore.getState().dashboardWidgets.find((w) => w.id === 'weather')?.colSpan;
+      expect(calSpan).toBe(4);
+      expect(weatherSpan).toBe(6);
     } finally {
       act(() => root.unmount());
       div.remove();

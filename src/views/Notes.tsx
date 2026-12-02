@@ -2,13 +2,18 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { GlassPanel } from '../components/GlassPanel';
 import { useNoteStore } from '../store/useNoteStore';
 import { MarkdownRenderer } from '../components/MarkdownRenderer';
-import { CodeMirrorEditor } from '../components/CodeMirrorEditor';
+import { CodeMirrorEditor, type SlashTriggerPayload } from '../components/CodeMirrorEditor';
+import { QuickSwitcherModal } from '../components/notes/QuickSwitcherModal';
+import { NoteTabBar } from '../components/notes/NoteTabBar';
+import { NotesInspectorPanel } from '../components/notes/NotesInspectorPanel';
+import { SlashCommandMenu } from '../components/notes/SlashCommandMenu';
+import { HtmlPreviewFrame } from '../components/notes/HtmlPreviewFrame';
+import { VaultTreeExplorer } from '../components/notes/VaultTreeExplorer';
 import { MindMapCanvas } from '../extensions/mindmap';
 import { Select, SegmentedControl } from '../components/ui';
 import {
   Plus,
   Search,
-  Trash2,
   Tag as TagIcon,
   FileText,
   FolderPlus,
@@ -31,9 +36,19 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   CheckSquare,
+  ImagePlus,
+  X,
 } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
 import { usePersistenceBootState } from '../storage/bootstrap';
+import {
+  isBinaryWebAssetPath,
+  isHtmlNotePath,
+  isMarkdownOrTextNotePath,
+  isTextWebAssetPath,
+  type SlashCommandItem,
+} from '../utils/noteDocumentUtils';
+import type { ImportFolderEntry } from '../store/useNoteStore';
 
 const Notes: React.FC = () => {
   const { isHydrated } = usePersistenceBootState();
@@ -48,21 +63,34 @@ const Notes: React.FC = () => {
     isDirty,
     backlinks,
     isExternalConflict,
+    openTabIds,
+    secondaryPaneNoteId,
+    isSplitPaneOpen,
+    draftsByNoteId,
     initVault,
     setVaultRoot,
     setEditorMode,
     cycleEditorMode,
     setActiveNote,
+    openNoteTab,
+    closeNoteTab,
+    cycleNoteTab,
+    openInSecondaryPane,
+    closeSplitPane,
     setLocalContent,
     setLocalTitle,
     saveActiveNote,
     updateActiveNoteLayout,
+    updateNoteFrontmatter,
+    savePastedImageAsset,
     addNote,
     updateNote,
     deleteNote,
     addFolder,
     deleteFolder,
     importFile,
+    importEntries,
+    importZipArchive,
     resolveConflict,
   } = useNoteStore();
 
@@ -73,10 +101,64 @@ const Notes: React.FC = () => {
   const [isSwitchingWorkspace, setIsSwitchingWorkspace] = useState(false);
   const [workspaceInput, setWorkspaceInput] = useState('');
   const [isExplorerCollapsed, setIsExplorerCollapsed] = useState(false);
+  const [isImportMenuOpen, setIsImportMenuOpen] = useState(false);
+  const [isQuickSwitcherOpen, setIsQuickSwitcherOpen] = useState(false);
+  const [isInspectorOpen, setIsInspectorOpen] = useState(false);
+  const [scrollToLine, setScrollToLine] = useState<number | null>(null);
+  const [slashTrigger, setSlashTrigger] = useState<SlashTriggerPayload | null>(null);
+  const insertHelperRef = useRef<((from: number, to: number, snippet: string) => void) | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const importMenuContainerRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const activeNote = notes.find((n) => n.id === activeNoteId);
+  const secondaryNote = notes.find((n) => n.id === secondaryPaneNoteId);
+  const isHtmlActive = Boolean(
+    activeNote && (activeNote.fileType === 'html' || isHtmlNotePath(activeNote.path))
+  );
+
+  const dirtyNoteIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (activeNoteId && isDirty) ids.add(activeNoteId);
+    for (const [id, draft] of Object.entries(draftsByNoteId)) {
+      if (draft.isDirty) ids.add(id);
+    }
+    return ids;
+  }, [activeNoteId, isDirty, draftsByNoteId]);
+
+  const handleImageUploadFile = async (file: File) => {
+    try {
+      const buffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      const extFromName = file.name.split('.').pop();
+      const extFromType = file.type.split('/')[1];
+      const ext = extFromName || extFromType || 'png';
+      const relPath = await savePastedImageAsset(bytes, ext);
+      const altText = file.name ? file.name.replace(/\.[^.]+$/, '') : 'pasted-image';
+      const markdownSnippet = `![${altText}](${relPath})`;
+      setLocalContent(
+        activeNoteContent +
+          (activeNoteContent.length > 0 && !activeNoteContent.endsWith('\n') ? '\n' : '') +
+          markdownSnippet
+      );
+      toast(`Embedded image (${relPath})`, 'success');
+    } catch (err) {
+      console.error('Image embed error:', err);
+      toast('Failed to embed image into vault', 'error');
+    }
+  };
+
+  const handleSelectSlashItem = (item: SlashCommandItem) => {
+    if (slashTrigger && insertHelperRef.current) {
+      insertHelperRef.current(slashTrigger.from, slashTrigger.to, item.snippet);
+      setSlashTrigger(null);
+      return;
+    }
+    handleInsertMarkdown(item.snippet);
+    setSlashTrigger(null);
+  };
 
   useEffect(() => {
     if ((!activeNoteId || !activeNote) && isFullscreen) {
@@ -100,21 +182,44 @@ const Notes: React.FC = () => {
 
   useEffect(() => {
     if (isMobile && editorMode === 'split') {
-      setEditorMode('source');
+      setEditorMode(isHtmlActive ? 'reading' : 'source');
     }
-  }, [isMobile, editorMode, setEditorMode]);
+  }, [isMobile, editorMode, setEditorMode, isHtmlActive]);
 
   useEffect(() => {
     const handleResize = () => {
       const mobile = window.innerWidth <= 768;
       setIsMobile(mobile);
       if (mobile && editorMode === 'split') {
-        setEditorMode('source');
+        setEditorMode(isHtmlActive ? 'reading' : 'source');
       }
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, [editorMode, setEditorMode]);
+  }, [editorMode, setEditorMode, isHtmlActive]);
+
+  useEffect(() => {
+    if (!isImportMenuOpen) return;
+    const handlePointerDown = (evt: MouseEvent) => {
+      if (
+        importMenuContainerRef.current &&
+        !importMenuContainerRef.current.contains(evt.target as Node)
+      ) {
+        setIsImportMenuOpen(false);
+      }
+    };
+    const handleKey = (evt: KeyboardEvent) => {
+      if (evt.key === 'Escape') {
+        setIsImportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [isImportMenuOpen]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -124,6 +229,26 @@ const Notes: React.FC = () => {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        setIsQuickSwitcherOpen(true);
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'w') {
+        if (activeNoteId) {
+          e.preventDefault();
+          void closeNoteTab(activeNoteId);
+        }
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Tab') {
+        e.preventDefault();
+        void cycleNoteTab(e.shiftKey ? -1 : 1);
+        return;
+      }
+
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'e') {
         e.preventDefault();
         cycleEditorMode();
@@ -161,7 +286,7 @@ const Notes: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [cycleEditorMode, activeNoteId, isFullscreen]);
+  }, [cycleEditorMode, activeNoteId, isFullscreen, closeNoteTab, cycleNoteTab]);
 
   useEffect(() => {
     if (!isDirty || !activeNoteId) return;
@@ -189,25 +314,6 @@ const Notes: React.FC = () => {
     }
     return segments;
   }, [activeNote, vaultRoot]);
-
-  const filteredNotes = useMemo(() => {
-    let result = notes;
-    if (activeFolder) {
-      result = result.filter(
-        (n) => n.folderId === activeFolder || n.path.startsWith(`${activeFolder}/`)
-      );
-    }
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      result = result.filter(
-        (n) =>
-          n.title.toLowerCase().includes(q) ||
-          n.content.toLowerCase().includes(q) ||
-          n.tags.some((t) => t.toLowerCase().includes(q))
-      );
-    }
-    return result;
-  }, [notes, activeFolder, searchQuery]);
 
   const handleAddFolder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -237,14 +343,83 @@ const Notes: React.FC = () => {
   const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
+    setIsImportMenuOpen(false);
+
+    let importedNotes = 0;
+    let importedAssets = 0;
+    let openedHtml = false;
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      const text = await file.text();
-      await importFile(file.name, text, activeFolder || '');
+      if (/\.zip$/i.test(file.name)) {
+        const buffer = await file.arrayBuffer();
+        const batch = await importZipArchive(new Uint8Array(buffer), activeFolder || '');
+        importedNotes += batch.importedCount;
+        importedAssets += batch.assetCount;
+        if (batch.importedPaths.some((p) => isHtmlNotePath(p))) {
+          openedHtml = true;
+        }
+      } else {
+        const text = await file.text();
+        await importFile(file.name, text, activeFolder || '');
+        importedNotes++;
+        if (isHtmlNotePath(file.name)) {
+          openedHtml = true;
+        }
+      }
     }
-    toast(`Imported ${files.length} file(s)`, 'success');
+
+    if (isMobile && openedHtml) {
+      setEditorMode('reading');
+    }
+
+    const detail =
+      importedAssets > 0
+        ? `Imported ${importedNotes} note(s) and ${importedAssets} asset(s)`
+        : `Imported ${importedNotes} file(s)`;
+    toast(detail, 'success');
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleFolderImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setIsImportMenuOpen(false);
+
+    const entries: ImportFolderEntry[] = [];
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const relPath =
+        (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+      if (
+        isMarkdownOrTextNotePath(file.name) ||
+        isHtmlNotePath(file.name) ||
+        isTextWebAssetPath(file.name)
+      ) {
+        const text = await file.text();
+        entries.push({ relativePath: relPath, isText: true, text });
+      } else if (isBinaryWebAssetPath(file.name)) {
+        const buf = await file.arrayBuffer();
+        entries.push({ relativePath: relPath, isText: false, bytes: new Uint8Array(buf) });
+      }
+    }
+
+    if (entries.length === 0) {
+      toast('No Markdown, text, HTML, or image files found in folder', 'info');
+    } else {
+      const batch = await importEntries(entries, activeFolder || '');
+      if (isMobile && batch.importedPaths.some((p) => isHtmlNotePath(p))) {
+        setEditorMode('reading');
+      }
+      toast(
+        batch.assetCount > 0
+          ? `Imported ${batch.importedCount} note(s) and ${batch.assetCount} asset(s)`
+          : `Imported ${batch.importedCount} note(s) from folder`,
+        'success'
+      );
+    }
+
+    if (folderInputRef.current) folderInputRef.current.value = '';
   };
 
   const handleSwitchWorkspaceSubmit = async (e: React.FormEvent) => {
@@ -257,11 +432,11 @@ const Notes: React.FC = () => {
   };
 
   const handleNavigateWikiLink = async (targetName: string) => {
-    const clean = targetName.toLowerCase().replace(/\.md$/, '');
+    const clean = targetName.toLowerCase().replace(/\.(md|markdown|html|htm)$/i, '');
     const matched = notes.find(
       (n) =>
         n.title.toLowerCase() === clean ||
-        n.path.toLowerCase().endsWith(`${clean}.md`) ||
+        n.path.toLowerCase().replace(/\.(md|markdown|html|htm)$/i, '').endsWith(clean) ||
         n.id.toLowerCase() === clean
     );
     if (matched) {
@@ -271,6 +446,38 @@ const Notes: React.FC = () => {
       toast(`Created linked note: ${targetName}`, 'info');
       await setActiveNote(newId);
     }
+  };
+
+  const handleNavigateHtmlRelativePath = async (
+    resolvedPath: string | null,
+    rawHref: string,
+    useSecondary = false
+  ) => {
+    if (!resolvedPath) {
+      toast(`Cannot resolve linked file: ${rawHref}`, 'info');
+      return;
+    }
+
+    const lowerTarget = resolvedPath.toLowerCase();
+    const matched =
+      notes.find(
+        (n) => n.path.toLowerCase() === lowerTarget || n.id.toLowerCase() === lowerTarget
+      ) ||
+      notes.find((n) => {
+        const stem = lowerTarget.replace(/\.(md|markdown|html|htm)$/i, '');
+        return n.path.toLowerCase().replace(/\.(md|markdown|html|htm)$/i, '') === stem;
+      });
+
+    if (matched) {
+      if (useSecondary) {
+        await openInSecondaryPane(matched.id);
+      } else {
+        await setActiveNote(matched.id);
+      }
+      return;
+    }
+
+    toast(`Linked file is not an editable note: ${resolvedPath}`, 'info');
   };
 
   const folderOptions = [
@@ -284,11 +491,21 @@ const Notes: React.FC = () => {
     <div className="notes-container" style={{ display: 'flex', gap: '16px', height: '100%', minWidth: 0 }}>
       <input
         type="file"
+        data-testid="notes-file-import-input"
         ref={fileInputRef}
-        accept=".md,.markdown,.txt"
+        accept=".md,.markdown,.txt,.html,.htm,.zip"
         multiple
         style={{ display: 'none' }}
         onChange={handleFileImport}
+      />
+      <input
+        type="file"
+        data-testid="notes-folder-import-input"
+        ref={folderInputRef}
+        multiple
+        {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
+        style={{ display: 'none' }}
+        onChange={handleFolderImport}
       />
 
       {/* Unified Collapsible Vault & Notes Explorer */}
@@ -307,7 +524,15 @@ const Notes: React.FC = () => {
           }}
         >
           {/* Explorer Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div
+            ref={importMenuContainerRef}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              position: 'relative',
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600 }}>Notes</h2>
               <span className="tabular-nums" style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
@@ -327,14 +552,104 @@ const Notes: React.FC = () => {
               </button>
               <button
                 type="button"
-                className="glass-button"
-                style={{ padding: '6px', minBlockSize: '32px', border: 'none', background: 'transparent' }}
-                onClick={() => fileInputRef.current?.click()}
-                title="Import Markdown"
-                aria-label="Import Markdown"
+                className={`glass-button ${isImportMenuOpen ? 'primary' : ''}`}
+                style={{ padding: '6px', minBlockSize: '32px', border: 'none', background: isImportMenuOpen ? undefined : 'transparent' }}
+                onClick={() => setIsImportMenuOpen((v) => !v)}
+                title="Import Notes, HTML, or Folders"
+                aria-label="Import Notes or Folders"
+                aria-expanded={isImportMenuOpen}
               >
                 <Upload size={15} />
               </button>
+              {isImportMenuOpen && (
+                <div
+                  role="menu"
+                  data-testid="notes-import-menu"
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 8px)',
+                    left: 0,
+                    right: 0,
+                    width: '100%',
+                    padding: '6px',
+                    borderRadius: 'var(--shape-radius-sm, 8px)',
+                    background: 'var(--surface-1, var(--glass-bg))',
+                    border: '1px solid var(--border-color, var(--glass-border))',
+                    boxShadow: '0 12px 28px rgba(0, 0, 0, 0.38)',
+                    zIndex: 60,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="aura-nav-item"
+                    onClick={() => {
+                      setIsImportMenuOpen(false);
+                      fileInputRef.current?.click();
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '8px 10px',
+                      minHeight: '36px',
+                      alignItems: 'center',
+                      gap: '10px',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <FileText size={15} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                        Import Files
+                      </span>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                        .md, .txt, .html, .zip
+                      </span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="aura-nav-item"
+                    onClick={() => {
+                      setIsImportMenuOpen(false);
+                      folderInputRef.current?.click();
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '8px 10px',
+                      minHeight: '36px',
+                      alignItems: 'center',
+                      gap: '10px',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <FolderOpen size={15} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                        Import Folder
+                      </span>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                        Preserve subfolders &amp; HTML
+                      </span>
+                    </div>
+                  </button>
+                  <div
+                    style={{
+                      padding: '6px 10px 4px',
+                      fontSize: '0.7rem',
+                      color: 'var(--text-secondary)',
+                      lineHeight: 1.35,
+                      borderTop: '1px solid var(--border-color, var(--glass-border))',
+                    }}
+                  >
+                    Tip: Pick a folder directly on PC, or choose a <code>.zip</code> archive on Android/PC.
+                  </div>
+                </div>
+              )}
               <button
                 type="button"
                 className="glass-button"
@@ -458,105 +773,25 @@ const Notes: React.FC = () => {
             />
           </div>
 
-          {/* Unified Folders & Notes Tree */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', overflowY: 'auto', flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', paddingBottom: '8px', borderBottom: '1px solid var(--border-color, var(--glass-border))' }}>
-              <button
-                type="button"
-                className={`aura-nav-item ${activeFolder === null ? 'is-active' : ''}`}
-                style={{ width: 'auto', padding: '4px 10px', minHeight: '30px', fontSize: '0.78rem' }}
-                onClick={() => setActiveFolder(null)}
-              >
-                All Notes
-              </button>
-              {folders.map((folder) => (
-                <div key={folder.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
-                  <button
-                    type="button"
-                    className={`aura-nav-item ${activeFolder === folder.id ? 'is-active' : ''}`}
-                    style={{ width: 'auto', padding: '4px 9px', minHeight: '30px', fontSize: '0.78rem', gap: '5px' }}
-                    onClick={() => setActiveFolder(folder.id)}
-                    title={folder.path}
-                  >
-                    <FolderIcon size={12} style={{ color: 'var(--accent-primary)' }} />
-                    <span>{folder.name}</span>
-                  </button>
-                  <button
-                    type="button"
-                    style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '2px', opacity: 0.6 }}
-                    onClick={() => {
-                      deleteFolder(folder.id);
-                      toast('Folder deleted', 'info');
-                    }}
-                    title={`Delete ${folder.name}`}
-                    aria-label={`Delete folder ${folder.name}`}
-                  >
-                    <Trash2 size={11} />
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
-              {filteredNotes.map((note) => {
-                const isSelected = activeNoteId === note.id;
-                return (
-                  <div
-                    key={note.id}
-                    onClick={() => setActiveNote(note.id)}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '3px',
-                      padding: '9px 10px',
-                      borderRadius: 'var(--shape-radius-sm, 7px)',
-                      cursor: 'pointer',
-                      background: isSelected ? 'var(--surface-2, var(--glass-hover))' : 'transparent',
-                      borderLeft: isSelected ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                      minWidth: 0,
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                      <span
-                        style={{
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          fontWeight: isSelected ? 600 : 500,
-                          fontSize: '0.86rem',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                          minWidth: 0,
-                          flex: 1,
-                        }}
-                      >
-                        {note.isPinned && <Pin size={12} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />}
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{note.title || 'Untitled'}</span>
-                      </span>
-                      <button
-                        type="button"
-                        style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '2px', flexShrink: 0 }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteNote(note.id);
-                          toast('Note moved to .trash', 'info');
-                        }}
-                        title="Move to trash"
-                        aria-label={`Delete note ${note.title}`}
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                      <span className="tabular-nums">{new Date(note.updatedAt).toLocaleDateString()}</span>
-                      {note.isFavorite && <Star size={12} style={{ color: 'var(--warning)', fill: 'var(--warning)' }} />}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          {/* Obsidian-Style Hierarchical Vault Explorer */}
+          <VaultTreeExplorer
+            folders={folders}
+            notes={notes}
+            activeNoteId={activeNoteId}
+            activeFolder={activeFolder}
+            searchQuery={searchQuery}
+            isMobile={isMobile}
+            onSelectFolder={setActiveFolder}
+            onSelectNote={(id) => void setActiveNote(id)}
+            onDeleteFolder={(folderId) => {
+              deleteFolder(folderId);
+              toast('Folder deleted', 'info');
+            }}
+            onDeleteNote={(noteId) => {
+              deleteNote(noteId);
+              toast('Note moved to .trash', 'info');
+            }}
+          />
         </GlassPanel>
       )}
 
@@ -575,6 +810,42 @@ const Notes: React.FC = () => {
           padding: isMobile ? '14px' : '18px',
         }}
       >
+        <input
+          type="file"
+          ref={imageInputRef}
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void handleImageUploadFile(file);
+            e.target.value = '';
+          }}
+        />
+
+        {(openTabIds.length > 0 || activeNoteId) && (
+          <NoteTabBar
+            notes={notes}
+            openTabIds={openTabIds}
+            activeNoteId={activeNoteId}
+            dirtyNoteIds={dirtyNoteIds}
+            isMobile={isMobile}
+            isSplitPaneOpen={isSplitPaneOpen}
+            isInspectorOpen={isInspectorOpen}
+            onSelectTab={(id) => void openNoteTab(id)}
+            onCloseTab={(id) => void closeNoteTab(id)}
+            onToggleSplit={() => {
+              if (isSplitPaneOpen) {
+                closeSplitPane();
+              } else {
+                const candidate = notes.find((n) => n.id !== activeNoteId) || activeNote;
+                if (candidate) void openInSecondaryPane(candidate.id);
+              }
+            }}
+            onToggleInspector={() => setIsInspectorOpen((v) => !v)}
+            onOpenQuickSwitcher={() => setIsQuickSwitcherOpen(true)}
+          />
+        )}
+
         {activeNoteId && activeNote ? (
           <>
             {/* Mobile Header */}
@@ -793,6 +1064,16 @@ const Notes: React.FC = () => {
                       <button
                         type="button"
                         className="glass-button"
+                        style={{ padding: '6px 8px', minBlockSize: '32px', color: 'var(--text-secondary)', background: 'transparent' }}
+                        onClick={() => imageInputRef.current?.click()}
+                        title="Embed Image into Vault Assets"
+                        aria-label="Embed Image"
+                      >
+                        <ImagePlus size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="glass-button"
                         style={{
                           padding: '6px 8px',
                           minBlockSize: '32px',
@@ -1002,72 +1283,259 @@ const Notes: React.FC = () => {
               </div>
             )}
 
-            {/* Tri-Mode Editor Body */}
-            <div className="editor-split-container" style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
-              {editorMode === 'reading' && (
-                <MarkdownRenderer
-                  content={activeNoteContent}
-                  vaultRoot={vaultRoot}
-                  onNavigateWikiLink={handleNavigateWikiLink}
-                  onContentChange={setLocalContent}
-                  className="editor-pane"
-                />
-              )}
+            {/* Tri-Mode Editor Body + Optional Split Pane + Optional Inspector */}
+            <div style={{ display: 'flex', gap: '12px', flex: 1, minHeight: 0, minWidth: 0 }}>
+              <div className="editor-split-container" style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+                {editorMode === 'reading' && (
+                  isHtmlActive ? (
+                    <HtmlPreviewFrame
+                      title={activeNoteTitle}
+                      htmlContent={activeNoteContent}
+                      notePath={activeNote?.path}
+                      onNavigateRelativePath={(resolved, href) =>
+                        void handleNavigateHtmlRelativePath(resolved, href, false)
+                      }
+                      className="editor-pane"
+                    />
+                  ) : (
+                    <MarkdownRenderer
+                      content={activeNoteContent}
+                      vaultRoot={vaultRoot}
+                      onNavigateWikiLink={handleNavigateWikiLink}
+                      onContentChange={setLocalContent}
+                      className="editor-pane"
+                    />
+                  )
+                )}
 
-              {editorMode === 'source' && (
-                <CodeMirrorEditor
-                  key={activeNoteId}
-                  value={activeNoteContent}
-                  onChange={(val) => setLocalContent(val)}
-                  placeholder="Write your note here in Markdown..."
-                  className="editor-pane"
-                />
-              )}
-
-              {editorMode === 'split' && !isMobile && (
-                <>
+                {editorMode === 'source' && (
                   <CodeMirrorEditor
                     key={activeNoteId}
                     value={activeNoteContent}
                     onChange={(val) => setLocalContent(val)}
-                    placeholder="Write your note here in Markdown..."
+                    placeholder={
+                      isHtmlActive
+                        ? 'Write or edit raw HTML here...'
+                        : 'Write your note here in Markdown... Type / for blocks or paste images'
+                    }
+                    scrollToLine={scrollToLine}
+                    onScrollComplete={() => setScrollToLine(null)}
+                    onImagePaste={handleImageUploadFile}
+                    onSlashTriggerChange={setSlashTrigger}
+                    onRegisterInsertHelper={(fn) => {
+                      insertHelperRef.current = fn;
+                    }}
                     className="editor-pane"
                   />
-                  <MarkdownRenderer
+                )}
+
+                {editorMode === 'split' && !isMobile && (
+                  <>
+                    <CodeMirrorEditor
+                      key={activeNoteId}
+                      value={activeNoteContent}
+                      onChange={(val) => setLocalContent(val)}
+                      placeholder={
+                        isHtmlActive
+                          ? 'Write or edit raw HTML here...'
+                          : 'Write your note here in Markdown... Type / for blocks or paste images'
+                      }
+                      scrollToLine={scrollToLine}
+                      onScrollComplete={() => setScrollToLine(null)}
+                      onImagePaste={handleImageUploadFile}
+                      onSlashTriggerChange={setSlashTrigger}
+                      onRegisterInsertHelper={(fn) => {
+                        insertHelperRef.current = fn;
+                      }}
+                      className="editor-pane"
+                    />
+                    {isHtmlActive ? (
+                      <HtmlPreviewFrame
+                        title={activeNoteTitle}
+                        htmlContent={activeNoteContent}
+                        notePath={activeNote?.path}
+                        onNavigateRelativePath={(resolved, href) =>
+                          void handleNavigateHtmlRelativePath(resolved, href, false)
+                        }
+                        className="editor-pane"
+                      />
+                    ) : (
+                      <MarkdownRenderer
+                        content={activeNoteContent}
+                        vaultRoot={vaultRoot}
+                        onNavigateWikiLink={handleNavigateWikiLink}
+                        onContentChange={setLocalContent}
+                        className="editor-pane"
+                      />
+                    )}
+                  </>
+                )}
+
+                {editorMode === 'split' && isMobile && (
+                  isHtmlActive ? (
+                    <HtmlPreviewFrame
+                      title={activeNoteTitle}
+                      htmlContent={activeNoteContent}
+                      notePath={activeNote?.path}
+                      onNavigateRelativePath={(resolved, href) =>
+                        void handleNavigateHtmlRelativePath(resolved, href, false)
+                      }
+                      className="editor-pane"
+                    />
+                  ) : (
+                    <CodeMirrorEditor
+                      key={activeNoteId}
+                      value={activeNoteContent}
+                      onChange={(val) => setLocalContent(val)}
+                      placeholder="Write your note here in Markdown..."
+                      scrollToLine={scrollToLine}
+                      onScrollComplete={() => setScrollToLine(null)}
+                      onImagePaste={handleImageUploadFile}
+                      onSlashTriggerChange={setSlashTrigger}
+                      onRegisterInsertHelper={(fn) => {
+                        insertHelperRef.current = fn;
+                      }}
+                      className="editor-pane"
+                    />
+                  )
+                )}
+
+                {editorMode === 'mindmap' && (
+                  <MindMapCanvas
+                    key={activeNoteId}
                     content={activeNoteContent}
-                    vaultRoot={vaultRoot}
-                    onNavigateWikiLink={handleNavigateWikiLink}
+                    noteTitle={activeNoteTitle}
+                    frontmatter={activeNote.frontmatter}
                     onContentChange={setLocalContent}
+                    onLayoutChange={(layout) => {
+                      updateActiveNoteLayout(layout as unknown as Record<string, unknown>);
+                    }}
+                    onNavigateWikiLink={handleNavigateWikiLink}
                     className="editor-pane"
                   />
-                </>
-              )}
+                )}
 
-              {editorMode === 'split' && isMobile && (
-                <CodeMirrorEditor
-                  key={activeNoteId}
-                  value={activeNoteContent}
-                  onChange={(val) => setLocalContent(val)}
-                  placeholder="Write your note here in Markdown..."
-                  className="editor-pane"
-                />
-              )}
+                {isSplitPaneOpen && secondaryNote && !isMobile && (
+                  <div
+                    className="editor-pane"
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                      borderLeft: '1px solid var(--border-color, var(--glass-border))',
+                      paddingLeft: '10px',
+                      minWidth: 0,
+                      minHeight: 0,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        paddingBottom: '6px',
+                        borderBottom: '1px solid var(--border-color, var(--glass-border))',
+                      }}
+                    >
+                      <span style={{ fontSize: '0.84rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {secondaryNote.title}
+                      </span>
+                      <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className="glass-button"
+                          onClick={() => void setActiveNote(secondaryNote.id)}
+                          style={{ padding: '2px 7px', minBlockSize: '24px', fontSize: '0.72rem' }}
+                        >
+                          Focus
+                        </button>
+                        <button
+                          type="button"
+                          className="glass-button"
+                          onClick={closeSplitPane}
+                          aria-label="Close Secondary Split Pane"
+                          style={{ padding: '2px 6px', minBlockSize: '24px', border: 'none', background: 'transparent' }}
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    </div>
+                    <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+                      {secondaryNote.fileType === 'html' || isHtmlNotePath(secondaryNote.path) ? (
+                        <HtmlPreviewFrame
+                          title={secondaryNote.title}
+                          htmlContent={secondaryNote.content}
+                          notePath={secondaryNote.path}
+                          onNavigateRelativePath={(resolved, href) =>
+                            void handleNavigateHtmlRelativePath(resolved, href, true)
+                          }
+                          className="editor-pane"
+                        />
+                      ) : (
+                        <MarkdownRenderer
+                          content={secondaryNote.content}
+                          vaultRoot={vaultRoot}
+                          onNavigateWikiLink={handleNavigateWikiLink}
+                          className="editor-pane"
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
 
-              {editorMode === 'mindmap' && (
-                <MindMapCanvas
-                  key={activeNoteId}
-                  content={activeNoteContent}
-                  noteTitle={activeNoteTitle}
-                  frontmatter={activeNote.frontmatter}
-                  onContentChange={setLocalContent}
-                  onLayoutChange={(layout) => {
-                    updateActiveNoteLayout(layout as unknown as Record<string, unknown>);
+              {isInspectorOpen && !isMobile && (
+                <NotesInspectorPanel
+                  note={activeNote}
+                  liveContent={activeNoteContent}
+                  allNotes={notes}
+                  onJumpToLine={(line) => {
+                    if (editorMode === 'reading') {
+                      setEditorMode('split');
+                    }
+                    setScrollToLine(line);
                   }}
-                  onNavigateWikiLink={handleNavigateWikiLink}
-                  className="editor-pane"
+                  onOpenNote={(id) => void openNoteTab(id)}
+                  onUpdateFrontmatter={(patch) => void updateNoteFrontmatter(activeNote.id, patch)}
+                  onClose={() => setIsInspectorOpen(false)}
                 />
               )}
             </div>
+
+            {isInspectorOpen && isMobile && (
+              <div
+                style={{
+                  position: 'fixed',
+                  inset: 0,
+                  background: 'rgba(0, 0, 0, 0.55)',
+                  zIndex: 1200,
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  padding: '12px',
+                }}
+                onClick={() => setIsInspectorOpen(false)}
+              >
+                <div onClick={(e) => e.stopPropagation()} style={{ height: '100%' }}>
+                  <NotesInspectorPanel
+                    note={activeNote}
+                    liveContent={activeNoteContent}
+                    allNotes={notes}
+                    onJumpToLine={(line) => {
+                      setIsInspectorOpen(false);
+                      setEditorMode('source');
+                      setScrollToLine(line);
+                    }}
+                    onOpenNote={(id) => {
+                      setIsInspectorOpen(false);
+                      void openNoteTab(id);
+                    }}
+                    onUpdateFrontmatter={(patch) => void updateNoteFrontmatter(activeNote.id, patch)}
+                    onClose={() => setIsInspectorOpen(false)}
+                  />
+                </div>
+              </div>
+            )}
 
             {backlinks.length > 0 && (
               <div style={{ borderTop: '1px solid var(--border-color, var(--glass-border))', paddingTop: '8px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.8rem', flexWrap: 'wrap' }}>
@@ -1141,6 +1609,26 @@ const Notes: React.FC = () => {
           </div>
         )}
       </GlassPanel>
+
+      <QuickSwitcherModal
+        isOpen={isQuickSwitcherOpen}
+        notes={notes}
+        onOpenNote={(id) => void openNoteTab(id)}
+        onOpenSplit={(id) => void openInSecondaryPane(id)}
+        onCreateNote={(title) => {
+          void addNote(title, activeFolder);
+          toast(`Created note: ${title}`, 'success');
+        }}
+        onClose={() => setIsQuickSwitcherOpen(false)}
+      />
+
+      <SlashCommandMenu
+        isOpen={Boolean(slashTrigger)}
+        query={slashTrigger?.query || ''}
+        coords={slashTrigger?.coords || null}
+        onSelect={handleSelectSlashItem}
+        onClose={() => setSlashTrigger(null)}
+      />
     </div>
   );
 };

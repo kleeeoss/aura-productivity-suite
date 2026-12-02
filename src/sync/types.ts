@@ -1,4 +1,5 @@
 import type { Task, Project } from '../store/useTaskStore';
+import type { ProjectItem } from '../store/useProjectStore';
 import type { Habit, Achievement } from '../store/useHabitStore';
 import type { JournalEntry } from '../store/useJournalStore';
 import type { FocusSpace, DashboardWidgetConfig, AppTheme, AppMode, FontStyle, TempUnit } from '../store/useSettingsStore';
@@ -37,7 +38,7 @@ export interface ProfilePayload {
 
 export interface DataPayload {
   tasks: Task[];
-  projects: Project[];
+  projects: Array<Project | ProjectItem>;
   habits: Habit[];
   achievements: Achievement[];
   journal: Record<string, JournalEntry>;
@@ -70,6 +71,9 @@ export interface SettingsPayload {
   customClientId?: string;
   pauseLargeAttachmentsOnMetered?: boolean;
   meteredAttachmentThresholdMB?: number;
+  minimizeToTray?: boolean;
+  quickNoteShortcut?: string;
+  quickCaptureAppendInbox?: boolean;
   profile?: ProfilePayload;
 }
 

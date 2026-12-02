@@ -1,0 +1,23 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "desktop",
+  "description": "Desktop-only permissions for main and pre-warmed quick-note windows",
+  "platforms": ["windows", "macOS", "linux"],
+  "windows": [
+    "main",
+    "quick-note"
+  ],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:allow-hide",
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
+    "core:window:allow-set-always-on-top",
+    "core:window:allow-start-dragging",
+    "core:window:allow-close",
+    "sql:default",
+    "sql:allow-execute",
+    "global-shortcut:default"
+  ]
+}

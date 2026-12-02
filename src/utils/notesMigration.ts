@@ -39,12 +39,14 @@ export async function resolveUniquePath(
   driver: IVaultDriver,
   folder: string,
   title: string,
-  contentToSave: string
+  contentToSave: string,
+  extension = 'md'
 ): Promise<{ path: string; isCollision: boolean; isExactDuplicate: boolean }> {
   const baseName = sanitizeFilename(title);
   const cleanFolder = folder.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '');
   const folderPrefix = cleanFolder ? `${cleanFolder}/` : '';
-  const initialPath = `${folderPrefix}${baseName}.md`;
+  const cleanExt = extension.replace(/^\./, '').toLowerCase() || 'md';
+  const initialPath = `${folderPrefix}${baseName}.${cleanExt}`;
 
   try {
     const existingContent = await driver.readFile(initialPath);
@@ -60,7 +62,7 @@ export async function resolveUniquePath(
   let counter = 1;
   while (true) {
     const suffix = counter === 1 ? ' (AURA Migrated)' : ` (AURA Migrated ${counter})`;
-    const candidatePath = `${folderPrefix}${baseName}${suffix}.md`;
+    const candidatePath = `${folderPrefix}${baseName}${suffix}.${cleanExt}`;
 
     try {
       const existing = await driver.readFile(candidatePath);

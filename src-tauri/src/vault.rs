@@ -402,7 +402,11 @@ pub fn vault_search(vault_root: String, query: String) -> Result<Vec<VaultSearch
 
                 if path.is_dir() {
                     search_recursive(root, &path, query, results);
-                } else if name.ends_with(".md") {
+                } else if name.ends_with(".md")
+                    || name.ends_with(".markdown")
+                    || name.ends_with(".html")
+                    || name.ends_with(".htm")
+                {
                     if let Ok(content) = fs::read_to_string(&path) {
                         let mut matches = Vec::new();
                         for line in content.lines() {
@@ -491,4 +495,40 @@ pub fn vault_watch_stop(state: State<VaultWatcherState>) -> Result<(), String> {
     let mut lock = state.0.lock().map_err(|e| e.to_string())?;
     *lock = None;
     Ok(())
+}
+
+#[tauri::command]
+pub fn vault_write_binary(
+    vault_root: String,
+    relative_path: String,
+    bytes: Vec<u8>,
+) -> Result<(), String> {
+    let full_path = safe_join(&vault_root, &relative_path)?;
+    if let Some(parent) = full_path.parent() {
+        if !parent.exists() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+    }
+
+    let file_name = full_path
+        .file_name()
+        .ok_or("Invalid filename")?
+        .to_string_lossy();
+    let tmp_path = full_path.with_file_name(format!(".{}.aura-tmp", file_name));
+
+    {
+        let mut file = File::create(&tmp_path).map_err(|e| e.to_string())?;
+        file.write_all(&bytes).map_err(|e| e.to_string())?;
+        file.flush().map_err(|e| e.to_string())?;
+        file.sync_all().map_err(|e| e.to_string())?;
+    }
+
+    fs::rename(&tmp_path, &full_path).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn vault_read_binary(vault_root: String, relative_path: String) -> Result<Vec<u8>, String> {
+    let full_path = safe_join(&vault_root, &relative_path)?;
+    fs::read(&full_path).map_err(|e| e.to_string())
 }

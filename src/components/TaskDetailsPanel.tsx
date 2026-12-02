@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Calendar, Clock, Tag as TagIcon, AlignLeft, CheckSquare, Plus, Trash2, Palette } from 'lucide-react';
+import { X, Calendar, Clock, Tag as TagIcon, AlignLeft, CheckSquare, Plus, Trash2, Palette, FolderKanban, Repeat } from 'lucide-react';
 import { useTaskStore, type Task } from '../store/useTaskStore';
+import { useProjectStore } from '../store/useProjectStore';
+import type { TaskRecurrence } from '../utils/taskParser';
 import { Select, Checkbox } from './ui';
 
 interface TaskDetailsPanelProps {
@@ -9,8 +11,18 @@ interface TaskDetailsPanelProps {
   onClose: () => void;
 }
 
+const RECURRENCE_OPTIONS = [
+  { value: 'none', label: 'No Repeat' },
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekdays', label: 'Weekdays' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'biweekly', label: 'Every 2 weeks' },
+  { value: 'monthly', label: 'Monthly' },
+];
+
 const TaskDetailsPanel: React.FC<TaskDetailsPanelProps> = ({ taskId, onClose }) => {
   const { tasks, updateTask } = useTaskStore();
+  const projects = useProjectStore((s) => s.projects);
   const [newSubtask, setNewSubtask] = useState('');
   
   const task = tasks.find(t => !t.deletedAt && t.id === taskId);
@@ -87,7 +99,7 @@ const TaskDetailsPanel: React.FC<TaskDetailsPanelProps> = ({ taskId, onClose }) 
           right: 0,
           bottom: 0,
           width: '400px',
-          maxWidth: '100vw',
+          maxWidth: '100%',
           background: 'var(--drawer-bg, rgba(15, 23, 42, 0.98))',
           backdropFilter: 'blur(24px)',
           WebkitBackdropFilter: 'blur(24px)',
@@ -162,6 +174,37 @@ const TaskDetailsPanel: React.FC<TaskDetailsPanelProps> = ({ taskId, onClose }) 
                   { value: 'medium', label: 'Medium' },
                   { value: 'high', label: 'High' },
                 ]}
+              />
+
+              <div style={{ color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}><FolderKanban size={16} /> Project</div>
+              <Select
+                ariaLabel="Task Project"
+                value={task.projectId || ''}
+                onChange={(val) => handleUpdate({ projectId: val || null })}
+                options={[
+                  { value: '', label: 'None' },
+                  ...projects.map((p) => ({ value: p.id, label: p.name })),
+                ]}
+              />
+
+              <div style={{ color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}><Repeat size={16} /> Repeat</div>
+              <Select
+                ariaLabel="Task Recurrence"
+                value={task.recurrence?.frequency || 'none'}
+                onChange={(val) => {
+                  if (val === 'none') {
+                    handleUpdate({ recurrence: null });
+                    return;
+                  }
+                  const frequency = val as TaskRecurrence['frequency'];
+                  handleUpdate({
+                    recurrence: {
+                      frequency,
+                      interval: frequency === 'biweekly' ? 2 : 1,
+                    },
+                  });
+                }}
+                options={RECURRENCE_OPTIONS}
               />
               
               <div style={{ color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}><Palette size={16} /> Color</div>

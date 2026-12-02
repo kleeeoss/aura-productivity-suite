@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import type { IVaultDriver } from '../storage/IVaultDriver';
 import { useTaskStore } from '../store/useTaskStore';
+import { useProjectStore } from '../store/useProjectStore';
 import { useHabitStore } from '../store/useHabitStore';
 import { useJournalStore } from '../store/useJournalStore';
 import { useFocusStore } from '../store/useFocusStore';
@@ -64,8 +65,19 @@ export class AuraPackageExporter {
       }
 
       try {
-        const content = await this.vaultDriver.readFile(file.path);
         const zipPath = `vault/${normalizedPath}`;
+        const isBinaryAsset = /\.(png|jpe?g|webp|gif|bmp|pdf|svgz)$/i.test(normalizedPath);
+        if (isBinaryAsset && this.vaultDriver.readBinaryAsset) {
+          const bytes = await this.vaultDriver.readBinaryAsset(file.path);
+          if (bytes) {
+            zip.file(zipPath, bytes);
+            fileHashes[zipPath] = await computeSha256(bytes);
+            vaultTotalBytes += bytes.byteLength;
+            vaultFileCount++;
+            continue;
+          }
+        }
+        const content = await this.vaultDriver.readFile(file.path);
         zip.file(zipPath, content);
 
         const sha256 = await computeSha256(content);
@@ -80,13 +92,16 @@ export class AuraPackageExporter {
 
     // 2. Prepare and bundle structured data.json
     const taskState = useTaskStore.getState();
+    const projectState = useProjectStore.getState();
     const habitState = useHabitStore.getState();
     const journalState = useJournalStore.getState();
     const focusState = useFocusStore.getState();
 
+    const combinedProjects = projectState.projects.length > 0 ? projectState.projects : taskState.projects;
+
     const data: DataPayload = {
       tasks: this.customDataPayload?.tasks ?? taskState.tasks,
-      projects: this.customDataPayload?.projects ?? taskState.projects,
+      projects: this.customDataPayload?.projects ?? combinedProjects,
       habits: this.customDataPayload?.habits ?? habitState.habits,
       achievements: this.customDataPayload?.achievements ?? habitState.achievements,
       journal: this.customDataPayload?.journal ?? journalState.entries,
@@ -125,6 +140,9 @@ export class AuraPackageExporter {
       customClientId: this.customSettingsPayload?.customClientId ?? settingsState.customClientId,
       pauseLargeAttachmentsOnMetered: this.customSettingsPayload?.pauseLargeAttachmentsOnMetered ?? settingsState.pauseLargeAttachmentsOnMetered,
       meteredAttachmentThresholdMB: this.customSettingsPayload?.meteredAttachmentThresholdMB ?? settingsState.meteredAttachmentThresholdMB,
+      minimizeToTray: this.customSettingsPayload?.minimizeToTray ?? settingsState.minimizeToTray,
+      quickNoteShortcut: this.customSettingsPayload?.quickNoteShortcut ?? settingsState.quickNoteShortcut,
+      quickCaptureAppendInbox: this.customSettingsPayload?.quickCaptureAppendInbox ?? settingsState.quickCaptureAppendInbox,
       profile: {
         userName: this.customSettingsPayload?.profile?.userName ?? appState.userName,
         avatar:

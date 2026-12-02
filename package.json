@@ -1,7 +1,7 @@
 {
   "name": "aura",
   "private": true,
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "A glassmorphic desktop productivity suite built with React 19 and Tauri v2.",
   "author": "AURA Contributors",
   "license": "MIT",

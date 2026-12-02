@@ -82,7 +82,7 @@ export const DEFAULT_FOCUS_SPACES: FocusSpace[] = [
   },
 ];
 
-export type DashboardWidgetId = 'clock' | 'weather' | 'score' | 'habits' | 'tasks' | 'activity' | 'quote';
+export type DashboardWidgetId = 'clock' | 'weather' | 'calendar' | 'score' | 'habits' | 'tasks' | 'activity' | 'quote';
 export type WidgetColSpan = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 export type WidgetRowSpan = 1 | 2;
 
@@ -97,7 +97,8 @@ export interface DashboardWidgetConfig {
 
 export const WIDGET_DEFAULT_SPANS: Record<DashboardWidgetId, { colSpan: WidgetColSpan; rowSpan: WidgetRowSpan }> = {
   clock: { colSpan: 12, rowSpan: 1 },
-  weather: { colSpan: 12, rowSpan: 1 },
+  calendar: { colSpan: 4, rowSpan: 1 },
+  weather: { colSpan: 8, rowSpan: 1 },
   score: { colSpan: 8, rowSpan: 1 },
   habits: { colSpan: 4, rowSpan: 1 },
   tasks: { colSpan: 8, rowSpan: 1 },
@@ -124,18 +125,26 @@ export const DEFAULT_DASHBOARD_WIDGETS: DashboardWidgetConfig[] = [
   { id: 'habits', label: 'Quick Habit Tracker', visible: true, order: 2, colSpan: 4, rowSpan: 1 },
   { id: 'tasks', label: 'Prioritized Tasks', visible: true, order: 3, colSpan: 8, rowSpan: 1 },
   { id: 'activity', label: 'Recent Activity Feed', visible: true, order: 4, colSpan: 4, rowSpan: 1 },
-  { id: 'weather', label: 'Weather Information', visible: true, order: 5, colSpan: 12, rowSpan: 1 },
-  { id: 'quote', label: 'Daily Inspiration Quote', visible: true, order: 6, colSpan: 12, rowSpan: 1 },
+  { id: 'calendar', label: 'Calendar', visible: true, order: 5, colSpan: 4, rowSpan: 1 },
+  { id: 'weather', label: 'Weather Information', visible: true, order: 6, colSpan: 8, rowSpan: 1 },
+  { id: 'quote', label: 'Daily Inspiration Quote', visible: true, order: 7, colSpan: 12, rowSpan: 1 },
 ];
 
 function normalizeDashboardWidgets(rawWidgets: unknown): DashboardWidgetConfig[] {
   const list = Array.isArray(rawWidgets) ? (rawWidgets as DashboardWidgetConfig[]) : [];
   const seen = new Set(list.map((w) => w.id));
+  const needsCalendarSplitMigration = list.length > 0 && !seen.has('calendar');
   const normalized: DashboardWidgetConfig[] = list.map((w) => {
     const fallback = WIDGET_DEFAULT_SPANS[w.id] ?? { colSpan: 6 as WidgetColSpan, rowSpan: 1 as WidgetRowSpan };
+    const colSpan =
+      needsCalendarSplitMigration && w.id === 'weather' && w.colSpan === 12
+        ? fallback.colSpan
+        : w.colSpan !== undefined
+          ? clampWidgetColSpan(w.colSpan)
+          : fallback.colSpan;
     return {
       ...w,
-      colSpan: w.colSpan !== undefined ? clampWidgetColSpan(w.colSpan) : fallback.colSpan,
+      colSpan,
       rowSpan: w.rowSpan !== undefined ? clampWidgetRowSpan(w.rowSpan) : fallback.rowSpan,
     };
   });
@@ -144,7 +153,9 @@ function normalizeDashboardWidgets(rawWidgets: unknown): DashboardWidgetConfig[]
       normalized.push({ ...def });
     }
   }
-  return normalized;
+  return normalized
+    .sort((a, b) => a.order - b.order)
+    .map((w, idx) => ({ ...w, order: idx }));
 }
 
 interface SettingsState {
@@ -197,6 +208,12 @@ interface SettingsState {
   setPauseLargeAttachmentsOnMetered: (pause: boolean) => void;
   meteredAttachmentThresholdMB: number;
   setMeteredAttachmentThresholdMB: (threshold: number) => void;
+  minimizeToTray: boolean;
+  setMinimizeToTray: (minimize: boolean) => void;
+  quickNoteShortcut: string;
+  setQuickNoteShortcut: (shortcut: string) => void;
+  quickCaptureAppendInbox: boolean;
+  setQuickCaptureAppendInbox: (append: boolean) => void;
   _hasHydrated: boolean;
 }
 
@@ -218,6 +235,9 @@ export const useSettingsStore = create<SettingsState>()(
       customClientId: '',
       pauseLargeAttachmentsOnMetered: true,
       meteredAttachmentThresholdMB: 25,
+      minimizeToTray: true,
+      quickNoteShortcut: 'CommandOrControl+Shift+Space',
+      quickCaptureAppendInbox: false,
       _hasHydrated: false,
 
       focusSpaces: DEFAULT_FOCUS_SPACES,
@@ -375,6 +395,9 @@ export const useSettingsStore = create<SettingsState>()(
       setCustomClientId: (customClientId) => set({ customClientId }),
       setPauseLargeAttachmentsOnMetered: (pauseLargeAttachmentsOnMetered) => set({ pauseLargeAttachmentsOnMetered }),
       setMeteredAttachmentThresholdMB: (meteredAttachmentThresholdMB) => set({ meteredAttachmentThresholdMB }),
+      setMinimizeToTray: (minimizeToTray) => set({ minimizeToTray }),
+      setQuickNoteShortcut: (quickNoteShortcut) => set({ quickNoteShortcut }),
+      setQuickCaptureAppendInbox: (quickCaptureAppendInbox) => set({ quickCaptureAppendInbox }),
     }),
     {
       name: 'settings-storage',
@@ -411,6 +434,9 @@ export const useSettingsStore = create<SettingsState>()(
           customClientId: persistedState?.customClientId ?? currentState.customClientId ?? '',
           pauseLargeAttachmentsOnMetered: persistedState?.pauseLargeAttachmentsOnMetered ?? currentState.pauseLargeAttachmentsOnMetered ?? true,
           meteredAttachmentThresholdMB: persistedState?.meteredAttachmentThresholdMB ?? currentState.meteredAttachmentThresholdMB ?? 25,
+          minimizeToTray: persistedState?.minimizeToTray ?? currentState.minimizeToTray ?? true,
+          quickNoteShortcut: persistedState?.quickNoteShortcut || currentState.quickNoteShortcut || 'CommandOrControl+Shift+Space',
+          quickCaptureAppendInbox: persistedState?.quickCaptureAppendInbox ?? currentState.quickCaptureAppendInbox ?? false,
           font: resolvedFont,
           focusSpaces: mergedSpaces,
           dashboardWidgets: mergedWidgets,

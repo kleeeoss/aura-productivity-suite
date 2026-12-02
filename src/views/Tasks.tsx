@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { GlassPanel } from '../components/GlassPanel';
 import { useTaskStore, type Task, type TaskStatus } from '../store/useTaskStore';
+import { useProjectStore } from '../store/useProjectStore';
+import { formatRecurrenceLabel, resolveNaturalTaskFields } from '../utils/taskParser';
 import {
   Plus,
   Trash2,
@@ -14,6 +16,7 @@ import {
   ArrowRight,
   ArrowLeft,
   RotateCcw,
+  Repeat,
 } from 'lucide-react';
 import { DndContext, DragOverlay, closestCorners, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragStartEvent, DragEndEvent } from '@dnd-kit/core';
@@ -47,7 +50,9 @@ const PRIORITY_COLORS: Record<Task['priority'], string> = {
 const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task; onClick: () => void; isMobile?: boolean }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
   const { deleteTask, moveTask } = useTaskStore();
+  const projects = useProjectStore((s) => s.projects);
   const { toast } = useToast();
+  const project = projects.find((p) => p.id === task.projectId);
 
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
@@ -223,7 +228,7 @@ const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task; onCl
         </div>
       )}
 
-      {(task.tags?.length > 0 || totalSubtasks > 0 || task.estimatedDuration || task.dueDate || task.priority !== 'medium') && (
+      {(task.tags?.length > 0 || totalSubtasks > 0 || task.estimatedDuration || task.dueDate || task.priority !== 'medium' || task.recurrence || project) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
           <span
             style={{
@@ -236,6 +241,17 @@ const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task; onCl
             <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: PRIORITY_COLORS[task.priority] }} />
             {task.priority}
           </span>
+          {project && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'var(--surface-3, var(--glass-hover))', padding: '1px 6px', borderRadius: '4px' }}>
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: project.color }} />
+              {project.name}
+            </span>
+          )}
+          {task.recurrence && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', background: 'var(--surface-3, var(--glass-hover))', padding: '1px 6px', borderRadius: '4px', color: 'var(--accent-primary)' }}>
+              <Repeat size={10} /> {formatRecurrenceLabel(task.recurrence)}
+            </span>
+          )}
           {task.dueDate && (
             <span className="tabular-nums" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: new Date(task.dueDate) < new Date() ? 'var(--danger)' : 'inherit' }}>
               <Clock size={11} /> {new Date(task.dueDate).toLocaleDateString()}
@@ -264,13 +280,16 @@ const SortableTask = React.memo(({ task, onClick, isMobile }: { task: Task; onCl
 
 const Tasks = () => {
   const { tasks, addTask, moveTask, deleteTask } = useTaskStore();
+  const projects = useProjectStore((s) => s.projects);
   const activeTasks = useMemo(() => tasks.filter((t) => !t.deletedAt), [tasks]);
 
   const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [literalInputMode, setLiteralInputMode] = useState(false);
   const [inlineDraftColumn, setInlineDraftColumn] = useState<TaskStatus | null>(null);
   const [inlineDraftTitle, setInlineDraftTitle] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('all');
+  const [projectFilter, setProjectFilter] = useState('all');
   const [viewMode, setViewMode] = useState<'board' | 'list'>('board');
 
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -292,30 +311,67 @@ const Tasks = () => {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
+  const projectFilterOptions = useMemo(
+    () => [
+      { value: 'all', label: 'All Projects' },
+      { value: 'none', label: 'No Project' },
+      ...projects.map((p) => ({ value: p.id, label: p.name })),
+    ],
+    [projects]
+  );
+
   const filteredTasks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return activeTasks.filter((t) => {
       if (priorityFilter !== 'all' && t.priority !== priorityFilter) return false;
+      if (projectFilter === 'none' && t.projectId !== null) return false;
+      if (projectFilter !== 'all' && projectFilter !== 'none' && t.projectId !== projectFilter) {
+        return false;
+      }
       if (q && !t.title.toLowerCase().includes(q) && !t.category.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [activeTasks, priorityFilter, searchQuery]);
+  }, [activeTasks, priorityFilter, projectFilter, searchQuery]);
 
-  const createTaskInStatus = (title: string, status: TaskStatus) => {
-    if (!title.trim()) return;
-    addTask({
-      title: title.trim(),
-      description: '',
-      status,
-      priority: 'medium',
-      projectId: null,
-      category: 'General',
-      dueDate: null,
-      estimatedDuration: null,
-      tags: [],
-      notes: '',
-      subtasks: [],
-    });
+  const parsedQuickTask = useMemo(() => {
+    if (literalInputMode || !newTaskTitle.trim()) return null;
+    return resolveNaturalTaskFields(newTaskTitle, projects);
+  }, [newTaskTitle, literalInputMode, projects]);
+
+  const createTaskInStatus = (rawTitle: string, status: TaskStatus) => {
+    if (!rawTitle.trim()) return;
+    if (literalInputMode) {
+      addTask({
+        title: rawTitle.trim(),
+        description: '',
+        status,
+        priority: 'medium',
+        projectId: null,
+        category: 'General',
+        dueDate: null,
+        estimatedDuration: null,
+        tags: [],
+        notes: '',
+        subtasks: [],
+        recurrence: null,
+      });
+    } else {
+      const parsed = resolveNaturalTaskFields(rawTitle, projects);
+      addTask({
+        title: parsed.title || rawTitle.trim(),
+        description: '',
+        status,
+        priority: parsed.priority,
+        projectId: parsed.projectId,
+        category: parsed.projectName || 'General',
+        dueDate: parsed.dueDate,
+        estimatedDuration: null,
+        tags: parsed.tags,
+        notes: '',
+        subtasks: [],
+        recurrence: parsed.recurrence,
+      });
+    }
     toast('Task created', 'success');
   };
 
@@ -416,6 +472,15 @@ const Tasks = () => {
             />
           </div>
 
+          <div style={{ width: isMobile ? '100%' : '155px' }}>
+            <Select
+              ariaLabel="Filter by project"
+              value={projectFilter}
+              onChange={setProjectFilter}
+              options={projectFilterOptions}
+            />
+          </div>
+
           {!isMobile && (
             <SegmentedControl
               ariaLabel="Tasks layout mode"
@@ -432,23 +497,63 @@ const Tasks = () => {
 
       {/* Quick Add Input (Mobile & Desktop List view — Desktop Board uses column header + Add) */}
       {(isMobile || viewMode === 'list') && (
-        <form onSubmit={handleAddTask} style={{ display: 'flex', gap: '8px', flexShrink: 0, width: '100%' }}>
-          <input
-            type="text"
-            className="glass-input"
-            placeholder={
-              isMobile && activeMobileTab !== 'all'
-                ? `Add task to ${COLUMNS.find((c) => c.id === activeMobileTab)?.label}...`
-                : 'New task title...'
-            }
-            value={newTaskTitle}
-            onChange={(e) => setNewTaskTitle(e.target.value)}
-            style={{ flex: 1, minWidth: 0 }}
-          />
-          <button type="submit" className="glass-button primary" style={{ whiteSpace: 'nowrap' }}>
-            <Plus size={16} /> Add Task
-          </button>
-        </form>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flexShrink: 0, width: '100%' }}>
+          <form onSubmit={handleAddTask} style={{ display: 'flex', gap: '8px', width: '100%' }}>
+            <input
+              type="text"
+              className="glass-input"
+              placeholder={
+                isMobile && activeMobileTab !== 'all'
+                  ? `Add task to ${COLUMNS.find((c) => c.id === activeMobileTab)?.label}...`
+                  : 'New task title (supports tomorrow !high @Project #tag every week)...'
+              }
+              value={newTaskTitle}
+              onChange={(e) => setNewTaskTitle(e.target.value)}
+              style={{ flex: 1, minWidth: 0 }}
+            />
+            <button
+              type="button"
+              className={`glass-button ${literalInputMode ? 'primary' : ''}`}
+              onClick={() => setLiteralInputMode((v) => !v)}
+              title="Toggle Literal mode (disable smart date/priority/project parsing)"
+              style={{ whiteSpace: 'nowrap', fontSize: '0.78rem' }}
+            >
+              Literal
+            </button>
+            <button type="submit" className="glass-button primary" style={{ whiteSpace: 'nowrap' }}>
+              <Plus size={16} /> Add Task
+            </button>
+          </form>
+          {parsedQuickTask && parsedQuickTask.matchedTokens.length > 0 && (
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+              {parsedQuickTask.dueDate && (
+                <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '999px', background: 'var(--surface-2)', border: '1px solid var(--border-color)' }}>
+                  Due: {parsedQuickTask.dueDate}
+                </span>
+              )}
+              {parsedQuickTask.priority !== 'medium' && (
+                <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '999px', background: 'var(--surface-2)', border: '1px solid var(--border-color)' }}>
+                  {parsedQuickTask.priority.toUpperCase()}
+                </span>
+              )}
+              {parsedQuickTask.projectName && (
+                <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '999px', background: 'var(--surface-2)', border: '1px solid var(--border-color)' }}>
+                  @{parsedQuickTask.projectName}
+                </span>
+              )}
+              {parsedQuickTask.tags.map((tag) => (
+                <span key={tag} style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '999px', background: 'var(--surface-2)' }}>
+                  #{tag}
+                </span>
+              ))}
+              {parsedQuickTask.recurrence && (
+                <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '999px', background: 'var(--surface-2)', border: '1px solid var(--accent-primary)' }}>
+                  {formatRecurrenceLabel(parsedQuickTask.recurrence)}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {/* Mobile 4-tab Filter Bar (All | To Do | In Progress | Done) */}
@@ -504,7 +609,9 @@ const Tasks = () => {
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {filteredTasks.map((task, idx) => (
+              {filteredTasks.map((task, idx) => {
+                const project = projects.find((p) => p.id === task.projectId);
+                return (
                 <div
                   key={task.id}
                   onClick={() => setActiveDetailsId(task.id)}
@@ -533,19 +640,32 @@ const Tasks = () => {
                       <Circle size={16} color="var(--text-secondary)" />
                     )}
                   </button>
-                  <span
-                    style={{
-                      fontWeight: 500,
-                      fontSize: '0.9rem',
-                      textDecoration: task.status === 'done' ? 'line-through' : 'none',
-                      color: task.status === 'done' ? 'var(--text-secondary)' : 'var(--text-primary)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {task.title}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                    <span
+                      style={{
+                        fontWeight: 500,
+                        fontSize: '0.9rem',
+                        textDecoration: task.status === 'done' ? 'line-through' : 'none',
+                        color: task.status === 'done' ? 'var(--text-secondary)' : 'var(--text-primary)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {task.title}
+                    </span>
+                    {project && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', color: 'var(--text-secondary)', background: 'var(--surface-2)', padding: '1px 6px', borderRadius: '4px', flexShrink: 0 }}>
+                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: project.color }} />
+                        {project.name}
+                      </span>
+                    )}
+                    {task.recurrence && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.72rem', color: 'var(--accent-primary)', background: 'var(--surface-2)', padding: '1px 6px', borderRadius: '4px', flexShrink: 0 }}>
+                        <Repeat size={10} /> {formatRecurrenceLabel(task.recurrence)}
+                      </span>
+                    )}
+                  </div>
                   <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                     {COLUMNS.find((c) => c.id === task.status)?.label}
                   </span>
@@ -565,7 +685,8 @@ const Tasks = () => {
                     <Trash2 size={14} />
                   </button>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </GlassPanel>

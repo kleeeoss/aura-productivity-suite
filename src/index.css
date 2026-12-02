@@ -315,6 +315,8 @@ p, li {
 
 .aura-workspace-viewport {
   flex: 1;
+  width: 100%;
+  min-width: 0;
   min-height: 0;
   position: relative;
   overflow: hidden;
@@ -325,6 +327,8 @@ p, li {
   position: relative;
   transform-origin: top left;
   overflow: hidden;
+  max-width: none;
+  max-height: none;
 }
 
 .sidebar {
@@ -739,6 +743,22 @@ p, li {
 .aura-calendar {
   width: 100%;
   max-width: 310px;
+}
+
+.dashboard-calendar-widget .aura-calendar {
+  max-width: 100%;
+  flex: 1;
+}
+
+.dashboard-calendar-widget .aura-calendar-grid {
+  flex: 1;
+  align-content: space-between;
+}
+
+.dashboard-calendar-widget .aura-calendar-day {
+  height: auto;
+  min-height: 28px;
+  max-height: none;
 }
 
 .aura-calendar-weekdays,
@@ -1243,16 +1263,22 @@ html, body {
     display: none !important;
   }
 
-  html, body, #root, .aura-app-frame, .aura-workspace-viewport, .aura-scaled-workspace, .main-content {
+  html, body, #root, .aura-app-frame, .aura-workspace-viewport, .main-content {
     max-width: 100% !important;
     overflow-x: hidden !important;
+  }
+
+  .aura-scaled-workspace {
+    max-width: none !important;
+    max-height: none !important;
   }
 
   .main-content {
     padding: 16px !important;
     padding-top: max(16px, env(safe-area-inset-top, 0px)) !important;
     padding-bottom: 84px !important; /* Touch navigation clear zone */
-    scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(84px / var(--aura-ui-scale, 1)) !important;
+    scroll-padding-bottom: calc(84px / var(--aura-ui-scale, 1) + env(safe-area-inset-bottom, 0px));
     min-width: 0 !important;
     box-sizing: border-box !important;
   }
@@ -1325,4 +1351,24 @@ html, body {
   width: 100% !important;
   max-width: 100% !important;
   flex: 1 1 100% !important;
+}
+
+.notes-tree-row:hover {
+  background: var(--surface-2, var(--glass-hover)) !important;
+}
+
+.notes-tree-row .notes-tree-action {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.notes-tree-row:hover .notes-tree-action,
+.notes-tree-row.is-selected .notes-tree-action {
+  opacity: 0.72;
+}
+
+@media (max-width: 768px) {
+  .notes-tree-row .notes-tree-action {
+    opacity: 0.55;
+  }
 }

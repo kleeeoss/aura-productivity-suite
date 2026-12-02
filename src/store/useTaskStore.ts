@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { createAuraStorage, createStoreRehydrateHandler } from '../storage/storageRegistry';
 import { useActivityStore } from './useActivityStore';
+import { computeNextRecurrenceDate, type TaskRecurrence } from '../utils/taskParser';
 
 export type Priority = 'low' | 'medium' | 'high';
 export type TaskStatus = 'todo' | 'in-progress' | 'done';
@@ -31,6 +32,62 @@ export interface Task {
   completedAt?: string; // ISO string when finished
   timeSpentMinutes?: number; // Total focus minutes logged
   colorLabel?: string; // Optional hex color code
+  recurrence?: TaskRecurrence | null;
+  recurrenceSpawned?: boolean;
+  nextOccurrenceId?: string | null;
+}
+
+function buildNextRecurringOccurrence(task: Task, nowIso: string): Task | null {
+  if (!task.recurrence) return null;
+  const nextDue = computeNextRecurrenceDate(task.dueDate, task.recurrence, new Date(nowIso));
+  return {
+    ...task,
+    id: crypto.randomUUID(),
+    status: 'todo',
+    dueDate: nextDue,
+    completedAt: undefined,
+    timeSpentMinutes: 0,
+    recurrenceSpawned: false,
+    nextOccurrenceId: null,
+    subtasks: (task.subtasks || []).map((s) => ({ ...s, completed: false })),
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    deletedAt: null,
+  };
+}
+
+function applyTaskUpdateList(tasks: Task[], id: string, updates: Partial<Task>): Task[] {
+  const existing = tasks.find((t) => t.id === id);
+  if (!existing) return tasks;
+
+  const isMarkingDone = updates.status === 'done' && existing.status !== 'done';
+  const isUnmarkingDone = updates.status !== undefined && updates.status !== 'done' && existing.status === 'done';
+
+  if (isMarkingDone) {
+    useActivityStore.getState().logActivity('task', `Completed task: ${existing.title}`);
+  }
+
+  const nowIso = updates.updatedAt || new Date().toISOString();
+  const shouldSpawn = isMarkingDone && Boolean(existing.recurrence) && !existing.recurrenceSpawned;
+  const spawned = shouldSpawn ? buildNextRecurringOccurrence({ ...existing, ...updates }, nowIso) : null;
+
+  const completionUpdates: Partial<Task> = isMarkingDone
+    ? {
+        completedAt: updates.completedAt || nowIso,
+        recurrenceSpawned: spawned ? true : existing.recurrenceSpawned,
+        nextOccurrenceId: spawned ? spawned.id : existing.nextOccurrenceId,
+      }
+    : isUnmarkingDone
+    ? { completedAt: undefined }
+    : {};
+
+  const updatedList = tasks.map((t) =>
+    t.id === id ? { ...t, ...updates, ...completionUpdates, updatedAt: nowIso } : t
+  );
+  if (spawned) {
+    updatedList.push(spawned);
+  }
+  return updatedList;
 }
 
 export interface Project {
@@ -43,7 +100,7 @@ interface TaskState {
   tasks: Task[];
   projects: Project[];
   _hasHydrated: boolean;
-  addTask: (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'> & { updatedAt?: string; deletedAt?: string | null }) => void;
+  addTask: (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'> & { updatedAt?: string; deletedAt?: string | null }) => string;
   updateTask: (id: string, updates: Partial<Task>) => void;
   deleteTask: (id: string) => void;
   moveTask: (id: string, status: TaskStatus) => void;
@@ -61,12 +118,13 @@ export const useTaskStore = create<TaskState>()(
       _hasHydrated: false,
       addTask: (task) => {
         const now = new Date().toISOString();
+        const id = crypto.randomUUID();
         set((state) => ({
           tasks: [
             ...state.tasks,
             {
               ...task,
-              id: crypto.randomUUID(),
+              id,
               createdAt: now,
               updatedAt: task.updatedAt || now,
               deletedAt: task.deletedAt ?? null,
@@ -74,30 +132,12 @@ export const useTaskStore = create<TaskState>()(
           ],
         }));
         useActivityStore.getState().logActivity('task', `Created task: ${task.title}`);
+        return id;
       },
       updateTask: (id, updates) =>
-        set((state) => {
-          const task = state.tasks.find((t) => t.id === id);
-          const isMarkingDone = updates.status === 'done' && task?.status !== 'done';
-          const isUnmarkingDone = updates.status && updates.status !== 'done' && task?.status === 'done';
-
-          if (task && isMarkingDone) {
-            useActivityStore.getState().logActivity('task', `Completed task: ${task.title}`);
-          }
-
-          const completionUpdates = isMarkingDone
-            ? { completedAt: updates.completedAt || new Date().toISOString() }
-            : isUnmarkingDone
-            ? { completedAt: undefined }
-            : {};
-
-          const now = new Date().toISOString();
-          return {
-            tasks: state.tasks.map((t) =>
-              t.id === id ? { ...t, ...updates, ...completionUpdates, updatedAt: updates.updatedAt || now } : t
-            ),
-          };
-        }),
+        set((state) => ({
+          tasks: applyTaskUpdateList(state.tasks, id, updates),
+        })),
       deleteTask: (id) =>
         set((state) => {
           const now = new Date().toISOString();
@@ -110,33 +150,9 @@ export const useTaskStore = create<TaskState>()(
           };
         }),
       moveTask: (id, status) =>
-        set((state) => {
-          const task = state.tasks.find((t) => t.id === id);
-          const isMarkingDone = status === 'done' && task?.status !== 'done';
-          const isUnmarkingDone = status !== 'done' && task?.status === 'done';
-
-          if (task && isMarkingDone) {
-            useActivityStore.getState().logActivity('task', `Completed task: ${task.title}`);
-          }
-
-          const now = new Date().toISOString();
-          return {
-            tasks: state.tasks.map((t) =>
-              t.id === id
-                ? {
-                    ...t,
-                    status,
-                    updatedAt: now,
-                    completedAt: isMarkingDone
-                      ? new Date().toISOString()
-                      : isUnmarkingDone
-                      ? undefined
-                      : t.completedAt,
-                  }
-                : t
-            ),
-          };
-        }),
+        set((state) => ({
+          tasks: applyTaskUpdateList(state.tasks, id, { status }),
+        })),
       addTimeSpent: (id, minutes) =>
         set((state) => {
           const now = new Date().toISOString();
